@@ -88,12 +88,31 @@ foreach ($row in $optionalRows) {
     $parts = [regex]::Split($row, '\|')
     Assert-ProjectCondition ($parts.Count -eq 5) "Invalid optional-apps.list row: $row"
     if ($parts.Count -ne 5) { continue }
+    Assert-ProjectCondition ($parts[0] -match '^INSTALL_[A-Z0-9_]+$') "Invalid optional app flag: $row"
     Assert-ProjectCondition ($optionalSettings.ContainsKey($parts[0])) "Optional flag is missing from optional.ini: $($parts[0])"
     Assert-ProjectCondition (-not [string]::IsNullOrWhiteSpace($parts[1])) "Missing optional app ID: $row"
+    Assert-ProjectCondition ([string]::IsNullOrWhiteSpace($parts[3]) -or $parts[3] -match '^[a-zA-Z0-9._-]+$') "Unsafe optional app CLI probe: $row"
+    Assert-ProjectCondition ([string]::IsNullOrWhiteSpace($parts[3]) -eq [string]::IsNullOrWhiteSpace($parts[4])) "Optional app CLI tool and command must both be present or absent: $row"
     [void]$optionalIds.Add($parts[1])
 }
 $duplicateOptionalIds = @($optionalIds | Group-Object | Where-Object Count -gt 1)
 Assert-ProjectCondition ($duplicateOptionalIds.Count -eq 0) "Duplicate optional app IDs: $($duplicateOptionalIds.Name -join ', ')"
+
+$optionalCliRows = Get-DataLines (Join-Path $repoRoot 'config\optional-cli.list')
+$optionalCliPackages = New-Object System.Collections.Generic.List[string]
+foreach ($row in $optionalCliRows) {
+    $parts = [regex]::Split($row, '\|')
+    Assert-ProjectCondition ($parts.Count -eq 5) "Invalid optional-cli.list row: $row"
+    if ($parts.Count -ne 5) { continue }
+    Assert-ProjectCondition ($parts[0] -match '^INSTALL_[A-Z0-9_]+$') "Invalid optional CLI flag: $row"
+    Assert-ProjectCondition ($optionalSettings.ContainsKey($parts[0])) "Optional CLI flag is missing from optional.ini: $($parts[0])"
+    Assert-ProjectCondition ($parts[1] -match '^@[a-z0-9._-]+/[a-z0-9._-]+$') "Optional CLI must use a scoped official npm package: $row"
+    Assert-ProjectCondition ($parts[3] -match '^[a-zA-Z0-9._-]+$') "Missing or unsafe optional CLI probe: $row"
+    Assert-ProjectCondition ($parts[4].StartsWith("$($parts[3]) ")) "Optional CLI version command must start with its probe: $row"
+    [void]$optionalCliPackages.Add($parts[1])
+}
+$duplicateOptionalCliPackages = @($optionalCliPackages | Group-Object | Where-Object Count -gt 1)
+Assert-ProjectCondition ($duplicateOptionalCliPackages.Count -eq 0) "Duplicate optional CLI packages: $($duplicateOptionalCliPackages.Name -join ', ')"
 
 Write-Host '[validate] Cleanup configuration'
 foreach ($row in Get-DataLines (Join-Path $repoRoot 'config\cleanup.list')) {

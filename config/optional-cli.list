@@ -1,0 +1,5 @@
+# Optional cross-platform AI CLIs installed from their official npm packages
+# Format: FLAG|NPM_PACKAGE|DISPLAY_NAME|CLI_TOOL|CLI_CMD
+# Keep this list for tools without a verified WinGet package.
+#
+INSTALL_GEMINI_CLI|@google/gemini-cli|Gemini CLI|gemini|gemini --version

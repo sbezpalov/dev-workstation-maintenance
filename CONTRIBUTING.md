@@ -49,7 +49,7 @@ Describe the problem, the proposed flag/config change, and whether it fits the e
 
 - Match existing style: readable `cmd` / PowerShell, clear log messages, no clever one-liners
 - User-facing strings go through i18n (`lib/i18n-data.ps1`) for both `ru` and `en`
-- Optional AI apps belong in `config/optional-apps.list` + flags in `maintain-dev-workstation.cmd` / `config/optional.ini`
+- Optional WinGet AI apps belong in `config/optional-apps.list`; official npm CLIs without a verified WinGet package belong in `config/optional-cli.list`. Add their defaults to `config/optional.ini` and expose a CLI flag only when it improves usability.
 - Never log secret values (API keys, tokens). Redirecting commands that echo secrets into `logs/` is a bug
 - Do not add telemetry or phone-home behavior
 

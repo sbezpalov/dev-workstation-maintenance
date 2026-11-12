@@ -1,6 +1,6 @@
 # Dev Workstation Maintenance
 
-[![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)](VERSION)
+[![Version](https://img.shields.io/badge/version-1.1.0-blue.svg)](VERSION)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 **English** · [Русский](README.ru.md)
@@ -15,7 +15,7 @@ Python is required for IDEs and AI tools (Cursor, Antigravity, Claude Code, Chat
 
 Script UI is localized: **English** (default) and **Russian** (`en` / `ru`). Optional `auto` follows the Windows UI language.
 
-Current project version: **1.0.0** (see [`VERSION`](VERSION); also `VERSION` in `config/project.ini`).
+Current project version: **1.1.0** (see [`VERSION`](VERSION); also `VERSION` in `config/project.ini`).
 
 License: **MIT** — see [LICENSE](LICENSE).
 
@@ -29,7 +29,8 @@ License: **MIT** — see [LICENSE](LICENSE).
 - pip upgrade for outdated packages + `pip check` (via `py -3` or a real `python`)
 - npm self-update and global package update + `npm doctor`
 - Health checks: Python, pip, Node, npm, Git, Go, PHP, PowerShell, gh, VS Code, OpenClaw
-- Optional: AI apps via winget (Cursor, Antigravity, Claude, ChatGPT, Codex CLI, Perplexity and IDE/CLI variants)
+- Optional AI workstation suite via verified WinGet IDs: Cursor, Codex, Kimi, Claude, Antigravity, Devin, GitHub Copilot CLI, Windsurf, OpenCode, Aide, and Perplexity
+- Gemini CLI via its official scoped npm package (`@google/gemini-cli`)
 - Optional: OpenClaw (official `install.ps1` or npm)
 - Optional: OpenRouter (API key, env vars, CLI)
 - Logs under `/logs/` (directory is in `.gitignore`, not published)
@@ -95,10 +96,19 @@ maintain-dev-workstation.cmd [options]
 | `--with-cursor` | Install / upgrade Cursor IDE |
 | `--with-antigravity` | Install / upgrade Antigravity IDE |
 | `--with-antigravity-cli` | Install / upgrade Antigravity CLI |
+| `--with-antigravity-ide` | Install / upgrade Antigravity IDE |
 | `--with-claude` | Install / upgrade Claude (desktop) |
 | `--with-claude-code` | Install / upgrade Claude Code CLI |
-| `--with-chatgpt` | Install / upgrade ChatGPT desktop (Microsoft Store; already includes Codex) |
+| `--with-chatgpt` | Install / upgrade Codex desktop (ChatGPT package) |
 | `--with-codex-cli` | Install / upgrade Codex CLI (separate terminal agent) |
+| `--with-codex` | Install / upgrade Codex desktop and Codex CLI |
+| `--with-kimi` | Install / upgrade Kimi Code desktop and CLI |
+| `--with-gemini-cli` | Install / upgrade Gemini CLI from the official npm package |
+| `--with-devin` | Install / upgrade Devin desktop and CLI |
+| `--with-copilot-cli` | Install / upgrade GitHub Copilot CLI |
+| `--with-windsurf` | Install / upgrade Windsurf IDE |
+| `--with-opencode` | Install / upgrade OpenCode desktop and CLI |
+| `--with-aide` | Install / upgrade Aide IDE |
 | `--with-perplexity` | Install / upgrade Perplexity |
 | `--with-perplexity-comet` | Install / upgrade Perplexity Comet |
 | `--with-ai-apps` | All optional AI apps above |
@@ -158,8 +168,11 @@ maintain-dev-workstation.cmd --language ru --dry-run
 :: AI IDE and desktop apps (no OpenClaw)
 maintain-dev-workstation.cmd --with-cursor --with-claude-code --with-perplexity
 
-:: All AI apps from optional-apps.list
+:: Complete AI workstation suite from optional-apps.list + optional-cli.list
 maintain-dev-workstation.cmd --with-ai-apps
+
+:: A focused multi-surface setup
+maintain-dev-workstation.cmd --with-codex --with-kimi --with-gemini-cli --with-copilot-cli
 
 :: OpenClaw + OpenRouter
 maintain-dev-workstation.cmd --with-openclaw --with-openrouter --openrouter-key sk-or-v1-XXX
@@ -186,7 +199,7 @@ Project-wide settings:
 LANGUAGE=en
 
 # SemVer (also in root VERSION file)
-VERSION=1.0.0
+VERSION=1.1.0
 
 # winget: machine | user | auto
 # machine = all users on this computer (default; usually needs Administrator)
@@ -232,10 +245,21 @@ OPENROUTER_CLI_PACKAGE=@openrouter/cli
 INSTALL_CURSOR=0
 INSTALL_ANTIGRAVITY=0
 INSTALL_ANTIGRAVITY_CLI=0
+INSTALL_ANTIGRAVITY_IDE=0
 INSTALL_CLAUDE_DESKTOP=0
 INSTALL_CLAUDE_CODE=0
 INSTALL_CHATGPT=0
 INSTALL_CODEX_CLI=0
+INSTALL_KIMI_DESKTOP=0
+INSTALL_KIMI_CLI=0
+INSTALL_DEVIN_DESKTOP=0
+INSTALL_DEVIN_CLI=0
+INSTALL_COPILOT_CLI=0
+INSTALL_WINDSURF=0
+INSTALL_OPENCODE_DESKTOP=0
+INSTALL_OPENCODE_CLI=0
+INSTALL_AIDE=0
+INSTALL_GEMINI_CLI=0
 INSTALL_PERPLEXITY=0
 INSTALL_PERPLEXITY_COMET=0
 ```
@@ -254,6 +278,10 @@ INSTALL_CODEX_CLI|OpenAI.Codex|Codex CLI|codex|codex --version
 > **ChatGPT vs Codex:** Store ChatGPT is a single OpenAI desktop app (`OpenAI.Codex_*`) that already includes the Codex agent. Only **Codex CLI** is installed separately (`--with-codex-cli`).
 
 Flags from `optional.ini` or CLI (`--with-cursor`, `--with-chatgpt`, `--with-codex-cli`, etc.) enable install/upgrade for the matching row.
+
+WinGet IDs in this list were re-verified locally on 2026-11-13. `config/optional-cli.list` is the equivalent list for official scoped npm packages; it currently carries Gemini CLI because WinGet has no verified package for it.
+
+Cursor Agent (`cursor-agent`) is not installed natively by this Windows script: Cursor's official CLI installer supports macOS, Linux, and Windows through WSL. The Cursor IDE itself and its `cursor` launcher remain covered here.
 
 ### `config/cleanup.ini`
 
@@ -314,7 +342,7 @@ Task `DevWorkstationMaintenance` runs on the 1st of each month at 09:00.
 ```
 dev-workstation-maintenance/
 ├── LICENSE                        # MIT
-├── VERSION                        # Project SemVer (currently 1.0.0)
+├── VERSION                        # Project SemVer (currently 1.1.0)
 ├── CHANGELOG.md                   # Keep a Changelog
 ├── SECURITY.md / SECURITY.ru.md   # Security policy (GitHub Security tab)
 ├── CONTRIBUTING.md / .ru.md       # Contribution guide
@@ -333,6 +361,7 @@ dev-workstation-maintenance/
 │   ├── packages.list              # winget packages (base dev stack)
 │   ├── optional.ini               # Optional service flags
 │   ├── optional-apps.list         # Optional AI IDE / desktop apps
+│   ├── optional-cli.list          # Official npm-distributed AI CLIs
 │   ├── cleanup.ini                # Disk cleanup profile
 │   ├── cleanup.list               # Cleanup targets (tier / scope / path)
 │   └── secrets.env.example        # Secrets template

@@ -17,7 +17,12 @@ set "I18N_APPLY_TEMP="
 set "I18N_CLI_OVERRIDE="
 if defined PROJECT_LANGUAGE set "I18N_CLI_OVERRIDE=%PROJECT_LANGUAGE%"
 
-for /f "delims=" %%F in ('powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0i18n-export.ps1" -ScriptDir "%I18N_SCRIPT_DIR%" -CliOverride "%I18N_CLI_OVERRIDE%" -ApplyDirectory "%TEMP%" 2^>nul') do set "I18N_APPLY_TEMP=%%F"
+set "I18N_TEMP_DIR=%TEMP%"
+if not exist "%I18N_TEMP_DIR%" set "I18N_TEMP_DIR=%SCRIPT_DIR%logs"
+if not exist "%I18N_TEMP_DIR%" mkdir "%I18N_TEMP_DIR%" >nul 2>&1
+if not exist "%I18N_TEMP_DIR%" exit /b 1
+
+for /f "delims=" %%F in ('powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0i18n-export.ps1" -ScriptDir "%I18N_SCRIPT_DIR%" -CliOverride "%I18N_CLI_OVERRIDE%" -ApplyDirectory "%I18N_TEMP_DIR%"') do set "I18N_APPLY_TEMP=%%F"
 if not exist "%I18N_APPLY_TEMP%" exit /b 1
 
 call "%I18N_APPLY_TEMP%"

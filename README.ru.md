@@ -1,6 +1,6 @@
 # Dev Workstation Maintenance
 
-[![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)](VERSION)
+[![Version](https://img.shields.io/badge/version-1.1.0-blue.svg)](VERSION)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 [English](README.md) · **Русский**
@@ -15,7 +15,7 @@ Python нужен для IDE и AI-инструментов (Cursor, Antigravity
 
 Интерфейс скриптов локализован: **английский** (по умолчанию) и **русский** (`en` / `ru`). Опция `auto` следует языку интерфейса Windows.
 
-Текущая версия проекта: **1.0.0** (файл [`VERSION`](VERSION), также `VERSION` в `config/project.ini`).
+Текущая версия проекта: **1.1.0** (файл [`VERSION`](VERSION), также `VERSION` в `config/project.ini`).
 
 Лицензия: **MIT** — см. [LICENSE](LICENSE).
 
@@ -29,7 +29,8 @@ Python нужен для IDE и AI-инструментов (Cursor, Antigravity
 - Обновление pip и устаревших pip-пакетов + `pip check` (через `py -3` или реальный `python`)
 - Обновление npm и глобальных npm-пакетов + `npm doctor`
 - Health-check: Python, pip, Node, npm, Git, Go, PHP, PowerShell, gh, VS Code, OpenClaw
-- Опционально: AI-приложения через winget (Cursor, Antigravity, Claude, ChatGPT, Codex CLI, Perplexity и IDE/CLI варианты)
+- Опциональный набор AI-инструментов через проверенные WinGet ID: Cursor, Codex, Kimi, Claude, Antigravity, Devin, GitHub Copilot CLI, Windsurf, OpenCode, Aide и Perplexity
+- Gemini CLI через официальный scoped npm-пакет (`@google/gemini-cli`)
 - Опционально: OpenClaw (официальный `install.ps1` или npm)
 - Опционально: OpenRouter (API-ключ, env vars, CLI)
 - Журналы в `/logs/` (каталог в `.gitignore`, в публичный репозиторий не попадает)
@@ -95,10 +96,19 @@ maintain-dev-workstation.cmd [options]
 | `--with-cursor` | Установить / обновить Cursor IDE |
 | `--with-antigravity` | Установить / обновить Antigravity IDE |
 | `--with-antigravity-cli` | Установить / обновить Antigravity CLI |
+| `--with-antigravity-ide` | Установить / обновить Antigravity IDE |
 | `--with-claude` | Установить / обновить Claude (desktop) |
 | `--with-claude-code` | Установить / обновить Claude Code CLI |
-| `--with-chatgpt` | Установить / обновить ChatGPT desktop (Microsoft Store; внутри уже есть Codex) |
+| `--with-chatgpt` | Установить / обновить Codex desktop (пакет ChatGPT) |
 | `--with-codex-cli` | Установить / обновить Codex CLI (отдельный терминальный агент) |
+| `--with-codex` | Установить / обновить Codex desktop и Codex CLI |
+| `--with-kimi` | Установить / обновить Kimi Code desktop и CLI |
+| `--with-gemini-cli` | Установить / обновить Gemini CLI из официального npm-пакета |
+| `--with-devin` | Установить / обновить Devin desktop и CLI |
+| `--with-copilot-cli` | Установить / обновить GitHub Copilot CLI |
+| `--with-windsurf` | Установить / обновить Windsurf IDE |
+| `--with-opencode` | Установить / обновить OpenCode desktop и CLI |
+| `--with-aide` | Установить / обновить Aide IDE |
 | `--with-perplexity` | Установить / обновить Perplexity |
 | `--with-perplexity-comet` | Установить / обновить Perplexity Comet |
 | `--with-ai-apps` | Все опциональные AI-приложения выше |
@@ -158,8 +168,11 @@ maintain-dev-workstation.cmd --language ru --dry-run
 :: AI IDE и desktop-приложения (без OpenClaw)
 maintain-dev-workstation.cmd --with-cursor --with-claude-code --with-perplexity
 
-:: Все AI-приложения из optional-apps.list
+:: Полный AI-набор из optional-apps.list + optional-cli.list
 maintain-dev-workstation.cmd --with-ai-apps
+
+:: Выборочный набор с desktop и CLI-инструментами
+maintain-dev-workstation.cmd --with-codex --with-kimi --with-gemini-cli --with-copilot-cli
 
 :: OpenClaw + OpenRouter
 maintain-dev-workstation.cmd --with-openclaw --with-openrouter --openrouter-key sk-or-v1-XXX
@@ -186,7 +199,7 @@ clean_disk.cmd --language ru -DryRun
 LANGUAGE=en
 
 # SemVer (also in root VERSION file)
-VERSION=1.0.0
+VERSION=1.1.0
 
 # winget: machine | user | auto
 # machine = на компьютер / всех пользователей (по умолчанию; обычно нужен Administrator)
@@ -232,10 +245,21 @@ OPENROUTER_CLI_PACKAGE=@openrouter/cli
 INSTALL_CURSOR=0
 INSTALL_ANTIGRAVITY=0
 INSTALL_ANTIGRAVITY_CLI=0
+INSTALL_ANTIGRAVITY_IDE=0
 INSTALL_CLAUDE_DESKTOP=0
 INSTALL_CLAUDE_CODE=0
 INSTALL_CHATGPT=0
 INSTALL_CODEX_CLI=0
+INSTALL_KIMI_DESKTOP=0
+INSTALL_KIMI_CLI=0
+INSTALL_DEVIN_DESKTOP=0
+INSTALL_DEVIN_CLI=0
+INSTALL_COPILOT_CLI=0
+INSTALL_WINDSURF=0
+INSTALL_OPENCODE_DESKTOP=0
+INSTALL_OPENCODE_CLI=0
+INSTALL_AIDE=0
+INSTALL_GEMINI_CLI=0
 INSTALL_PERPLEXITY=0
 INSTALL_PERPLEXITY_COMET=0
 ```
@@ -254,6 +278,10 @@ INSTALL_CODEX_CLI|OpenAI.Codex|Codex CLI|codex|codex --version
 > **ChatGPT vs Codex:** desktop ChatGPT из Store — единое приложение OpenAI (`OpenAI.Codex_*`), в нём уже есть агент Codex. Отдельно ставится только **Codex CLI** (`--with-codex-cli`).
 
 Флаги из `optional.ini` или CLI (`--with-cursor`, `--with-chatgpt`, `--with-codex-cli` и т.д.) включают установку / обновление соответствующей строки.
+
+WinGet ID в этом списке повторно проверены локально 13.11.2026. `config/optional-cli.list` — аналогичный список официальных scoped npm-пакетов; сейчас в нём находится Gemini CLI, поскольку проверенного WinGet-пакета для него нет.
+
+Cursor Agent (`cursor-agent`) нативно этим Windows-скриптом не устанавливается: официальный установщик Cursor CLI поддерживает macOS, Linux и Windows через WSL. Cursor IDE и его launcher `cursor` здесь поддерживаются.
 
 ### `config/cleanup.ini`
 
@@ -314,7 +342,7 @@ register-scheduled-task.cmd
 ```
 dev-workstation-maintenance/
 ├── LICENSE                        # MIT
-├── VERSION                        # SemVer проекта (сейчас 1.0.0)
+├── VERSION                        # SemVer проекта (сейчас 1.1.0)
 ├── CHANGELOG.md                   # История изменений (Keep a Changelog)
 ├── SECURITY.md / SECURITY.ru.md   # Политика безопасности (вкладка Security)
 ├── CONTRIBUTING.md / .ru.md       # Как участвовать в проекте
@@ -333,6 +361,7 @@ dev-workstation-maintenance/
 │   ├── packages.list              # Пакеты winget (базовый dev-стек)
 │   ├── optional.ini               # Флаги опциональных сервисов
 │   ├── optional-apps.list         # Опциональные AI IDE / desktop apps
+│   ├── optional-cli.list          # Официальные AI CLI из npm
 │   ├── cleanup.ini                # Профиль очистки диска
 │   ├── cleanup.list               # Цели очистки (tier / scope / path)
 │   └── secrets.env.example        # Шаблон секретов

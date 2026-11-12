@@ -4,10 +4,20 @@
 #
 INSTALL_CURSOR|Anysphere.Cursor|Cursor|cursor|cursor --version
 INSTALL_ANTIGRAVITY|Google.Antigravity|Antigravity||
-INSTALL_ANTIGRAVITY_CLI|Google.AntigravityCLI|Antigravity CLI||
+INSTALL_ANTIGRAVITY_CLI|Google.AntigravityCLI|Antigravity CLI|agy|agy --version
+INSTALL_ANTIGRAVITY_IDE|Google.AntigravityIDE|Antigravity IDE||
 INSTALL_CLAUDE_DESKTOP|Anthropic.Claude|Claude||
 INSTALL_CLAUDE_CODE|Anthropic.ClaudeCode|Claude Code|claude|claude --version
-INSTALL_CHATGPT|9PLM9XGG6VKS|ChatGPT (incl. Codex)||
+INSTALL_CHATGPT|OpenAI.ChatGPT|Codex desktop (ChatGPT)||
 INSTALL_CODEX_CLI|OpenAI.Codex|Codex CLI|codex|codex --version
+INSTALL_KIMI_DESKTOP|MoonshotAI.KimiCodeDesktop|Kimi Code desktop||
+INSTALL_KIMI_CLI|MoonshotAI.KimiCodeCLI|Kimi Code CLI|kimi|kimi --version
+INSTALL_DEVIN_DESKTOP|CognitionAI.DevinDesktop|Devin desktop||
+INSTALL_DEVIN_CLI|CognitionAI.DevinCLI|Devin CLI|devin|devin --version
+INSTALL_COPILOT_CLI|GitHub.Copilot|GitHub Copilot CLI|copilot|copilot --version
+INSTALL_WINDSURF|Codeium.Windsurf|Windsurf|windsurf|windsurf --version
+INSTALL_OPENCODE_DESKTOP|Anomaly.OpenCode.Desktop|OpenCode desktop||
+INSTALL_OPENCODE_CLI|Anomaly.OpenCode|OpenCode CLI|opencode|opencode --version
+INSTALL_AIDE|CodeStory.Aide|Aide IDE||
 INSTALL_PERPLEXITY|Perplexity.Perplexity|Perplexity||
 INSTALL_PERPLEXITY_COMET|Perplexity.Comet|Perplexity Comet||

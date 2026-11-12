@@ -96,7 +96,10 @@ call :log ""
 call :log "!I18N_optional_apps_health_title!"
 set "OPTIONAL_APPS_HAS_WINGET=0"
 where winget >nul 2>&1
-if !ERRORLEVEL! == 0 set "OPTIONAL_APPS_HAS_WINGET=1"
+if !ERRORLEVEL! == 0 (
+    winget --version >nul 2>&1
+    if !ERRORLEVEL! == 0 set "OPTIONAL_APPS_HAS_WINGET=1"
+)
 
 for /f "usebackq tokens=1,2,3,4,5 delims=|" %%a in ("%OPTIONAL_APPS_FILE%") do (
     set "LINE=%%a"
@@ -118,9 +121,14 @@ if defined CLI_TOOL if not "%CLI_TOOL%"=="" (
     if !ERRORLEVEL! neq 0 (
         call :log "!I18N_optional_apps_cli_not_in_path!"
     ) else (
+        set "APP_CLI_VERSION="
         for /f "delims=" %%o in ('%CLI_CMD% 2^>nul') do (
-            call :log "  %APP_NAME%: %%o"
-            goto :report_app_done
+            if not defined APP_CLI_VERSION set "APP_CLI_VERSION=%%o"
+        )
+        if defined APP_CLI_VERSION (
+            call :log "  %APP_NAME%: !APP_CLI_VERSION!"
+        ) else (
+            call :log "!I18N_optional_apps_cli_failed!"
         )
     )
     goto :report_app_done

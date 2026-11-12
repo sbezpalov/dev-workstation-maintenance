@@ -49,7 +49,7 @@ copy config\secrets.env.example config\secrets.env
 
 - Стиль репозитория: читаемый `cmd` / PowerShell, понятные логи
 - Пользовательские строки — через i18n (`lib/i18n-data.ps1`) для `ru` и `en`
-- Опциональные AI-приложения — в `config/optional-apps.list` + флаги в `maintain-dev-workstation.cmd` / `config/optional.ini`
+- Опциональные WinGet AI-приложения добавляются в `config/optional-apps.list`, а официальные npm CLI без проверенного WinGet-пакета — в `config/optional-cli.list`. Значения по умолчанию добавляются в `config/optional.ini`; отдельный CLI-флаг нужен только там, где он улучшает удобство.
 - Не логируйте секреты. Редирект команд, печатающих ключи, в `logs/` — баг
 - Без телеметрии и phone-home
 

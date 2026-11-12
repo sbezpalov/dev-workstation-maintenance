@@ -17,7 +17,7 @@ set "VERSION_FILE=%SCRIPT_DIR%VERSION"
 set "LOG_DIR=%SCRIPT_DIR%logs"
 set "WINGET_SCOPE=machine"
 set "WINGET_SCOPE_ARGS="
-set "PROJECT_VERSION=1.0.0"
+set "PROJECT_VERSION=1.1.0"
 set "TIMESTAMP="
 for /f "tokens=2 delims==" %%i in ('wmic os get localdatetime /value 2^>nul') do set "dt=%%i"
 if defined dt (
@@ -36,7 +36,7 @@ set "LOG_FILE=%LOG_DIR%\maintain_%TIMESTAMP%.log"
 if exist "%VERSION_FILE%" (
     set /p PROJECT_VERSION=<"%VERSION_FILE%"
 )
-if not defined PROJECT_VERSION set "PROJECT_VERSION=1.0.0"
+if not defined PROJECT_VERSION set "PROJECT_VERSION=1.1.0"
 
 set "SHOW_HELP=0"
 set "DRY_RUN=0"
@@ -115,6 +115,10 @@ if /i "!ARG!"=="--with-antigravity-cli" (
     set "INSTALL_ANTIGRAVITY_CLI=1"
     goto :continue_args
 )
+if /i "!ARG!"=="--with-antigravity-ide" (
+    set "INSTALL_ANTIGRAVITY_IDE=1"
+    goto :continue_args
+)
 if /i "!ARG!"=="--with-claude" (
     set "INSTALL_CLAUDE_DESKTOP=1"
     goto :continue_args
@@ -129,6 +133,42 @@ if /i "!ARG!"=="--with-chatgpt" (
 )
 if /i "!ARG!"=="--with-codex-cli" (
     set "INSTALL_CODEX_CLI=1"
+    goto :continue_args
+)
+if /i "!ARG!"=="--with-codex" (
+    set "INSTALL_CHATGPT=1"
+    set "INSTALL_CODEX_CLI=1"
+    goto :continue_args
+)
+if /i "!ARG!"=="--with-kimi" (
+    set "INSTALL_KIMI_DESKTOP=1"
+    set "INSTALL_KIMI_CLI=1"
+    goto :continue_args
+)
+if /i "!ARG!"=="--with-gemini-cli" (
+    set "INSTALL_GEMINI_CLI=1"
+    goto :continue_args
+)
+if /i "!ARG!"=="--with-devin" (
+    set "INSTALL_DEVIN_DESKTOP=1"
+    set "INSTALL_DEVIN_CLI=1"
+    goto :continue_args
+)
+if /i "!ARG!"=="--with-copilot-cli" (
+    set "INSTALL_COPILOT_CLI=1"
+    goto :continue_args
+)
+if /i "!ARG!"=="--with-windsurf" (
+    set "INSTALL_WINDSURF=1"
+    goto :continue_args
+)
+if /i "!ARG!"=="--with-opencode" (
+    set "INSTALL_OPENCODE_DESKTOP=1"
+    set "INSTALL_OPENCODE_CLI=1"
+    goto :continue_args
+)
+if /i "!ARG!"=="--with-aide" (
+    set "INSTALL_AIDE=1"
     goto :continue_args
 )
 if /i "!ARG!"=="--with-perplexity" (
@@ -244,6 +284,7 @@ if "%SKIP_PIP%"=="0" call :run_pip_maintenance
 if "%SKIP_NPM%"=="0" call :run_npm_maintenance
 if "!NEED_OPTIONAL!"=="1" call :run_optional_ai
 if "!NEED_OPTIONAL_APPS!"=="1" call :run_optional_apps
+if "!NEED_OPTIONAL_CLI!"=="1" call :run_optional_cli
 call :run_health_checks
 call :print_summary
 
@@ -269,10 +310,19 @@ echo !I18N_maintain_usage_opt_openrouter!
 echo !I18N_maintain_usage_opt_cursor!
 echo !I18N_maintain_usage_opt_antigravity!
 echo !I18N_maintain_usage_opt_antigravity_cli!
+echo !I18N_maintain_usage_opt_antigravity_ide!
 echo !I18N_maintain_usage_opt_claude!
 echo !I18N_maintain_usage_opt_claude_code!
 echo !I18N_maintain_usage_opt_chatgpt!
 echo !I18N_maintain_usage_opt_codex_cli!
+echo !I18N_maintain_usage_opt_codex!
+echo !I18N_maintain_usage_opt_kimi!
+echo !I18N_maintain_usage_opt_gemini_cli!
+echo !I18N_maintain_usage_opt_devin!
+echo !I18N_maintain_usage_opt_copilot_cli!
+echo !I18N_maintain_usage_opt_windsurf!
+echo !I18N_maintain_usage_opt_opencode!
+echo !I18N_maintain_usage_opt_aide!
 echo !I18N_maintain_usage_opt_perplexity!
 echo !I18N_maintain_usage_opt_perplexity_comet!
 echo !I18N_maintain_usage_opt_ai_apps!
@@ -358,17 +408,10 @@ for /f "usebackq eol=# tokens=1,* delims==" %%a in ("%OPTIONAL_FILE%") do (
     set "VAL=%%b"
     if defined KEY (
         if defined VAL set "VAL=!VAL: =!"
-        if /i "!KEY!"=="INSTALL_OPENCLAW" if "!INSTALL_OPENCLAW!"=="0" set "INSTALL_OPENCLAW=!VAL!"
-        if /i "!KEY!"=="INSTALL_OPENROUTER" if "!INSTALL_OPENROUTER!"=="0" set "INSTALL_OPENROUTER=!VAL!"
-        if /i "!KEY!"=="INSTALL_CURSOR" if "!INSTALL_CURSOR!"=="0" set "INSTALL_CURSOR=!VAL!"
-        if /i "!KEY!"=="INSTALL_ANTIGRAVITY" if "!INSTALL_ANTIGRAVITY!"=="0" set "INSTALL_ANTIGRAVITY=!VAL!"
-        if /i "!KEY!"=="INSTALL_ANTIGRAVITY_CLI" if "!INSTALL_ANTIGRAVITY_CLI!"=="0" set "INSTALL_ANTIGRAVITY_CLI=!VAL!"
-        if /i "!KEY!"=="INSTALL_CLAUDE_DESKTOP" if "!INSTALL_CLAUDE_DESKTOP!"=="0" set "INSTALL_CLAUDE_DESKTOP=!VAL!"
-        if /i "!KEY!"=="INSTALL_CLAUDE_CODE" if "!INSTALL_CLAUDE_CODE!"=="0" set "INSTALL_CLAUDE_CODE=!VAL!"
-        if /i "!KEY!"=="INSTALL_CHATGPT" if "!INSTALL_CHATGPT!"=="0" set "INSTALL_CHATGPT=!VAL!"
-        if /i "!KEY!"=="INSTALL_CODEX_CLI" if "!INSTALL_CODEX_CLI!"=="0" set "INSTALL_CODEX_CLI=!VAL!"
-        if /i "!KEY!"=="INSTALL_PERPLEXITY" if "!INSTALL_PERPLEXITY!"=="0" set "INSTALL_PERPLEXITY=!VAL!"
-        if /i "!KEY!"=="INSTALL_PERPLEXITY_COMET" if "!INSTALL_PERPLEXITY_COMET!"=="0" set "INSTALL_PERPLEXITY_COMET=!VAL!"
+        if /i "!KEY:~0,8!"=="INSTALL_" (
+            call set "CURRENT_OPTIONAL_VALUE=%%!KEY!%%"
+            if not "!CURRENT_OPTIONAL_VALUE!"=="1" set "!KEY!=!VAL!"
+        )
         if /i "!KEY!"=="OPENCLAW_ONBOARD" if "!OPENCLAW_ONBOARD!"=="0" set "OPENCLAW_ONBOARD=!VAL!"
         if /i "!KEY!"=="OPENCLAW_INSTALL_METHOD" set "OPENCLAW_INSTALL_METHOD=!VAL!"
         if /i "!KEY!"=="OPENROUTER_CLI_PACKAGE" set "OPENROUTER_CLI_PACKAGE=!VAL!"
@@ -388,16 +431,21 @@ call :refresh_path
 exit /b 0
 
 :: ---------------------------------------------------------------------------
+:run_optional_cli
+call "%SCRIPT_DIR%lib\optional-cli.cmd" install
+call :refresh_path
+exit /b 0
+
+:: ---------------------------------------------------------------------------
 :enable_all_ai_apps
-set "INSTALL_CURSOR=1"
-set "INSTALL_ANTIGRAVITY=1"
-set "INSTALL_ANTIGRAVITY_CLI=1"
-set "INSTALL_CLAUDE_DESKTOP=1"
-set "INSTALL_CLAUDE_CODE=1"
-set "INSTALL_CHATGPT=1"
-set "INSTALL_CODEX_CLI=1"
-set "INSTALL_PERPLEXITY=1"
-set "INSTALL_PERPLEXITY_COMET=1"
+for /f "usebackq tokens=1 delims=|" %%a in ("%SCRIPT_DIR%config\optional-apps.list") do (
+    set "OPTIONAL_FLAG=%%a"
+    if not "!OPTIONAL_FLAG:~0,1!"=="#" if not "%%a"=="" set "%%a=1"
+)
+for /f "usebackq tokens=1 delims=|" %%a in ("%SCRIPT_DIR%config\optional-cli.list") do (
+    set "OPTIONAL_FLAG=%%a"
+    if not "!OPTIONAL_FLAG:~0,1!"=="#" if not "%%a"=="" set "%%a=1"
+)
 exit /b 0
 
 :: ---------------------------------------------------------------------------
@@ -406,15 +454,18 @@ set "NEED_OPTIONAL=0"
 if "!INSTALL_OPENCLAW!"=="1" set "NEED_OPTIONAL=1"
 if "!INSTALL_OPENROUTER!"=="1" set "NEED_OPTIONAL=1"
 set "NEED_OPTIONAL_APPS=0"
-if "!INSTALL_CURSOR!"=="1" set "NEED_OPTIONAL_APPS=1"
-if "!INSTALL_ANTIGRAVITY!"=="1" set "NEED_OPTIONAL_APPS=1"
-if "!INSTALL_ANTIGRAVITY_CLI!"=="1" set "NEED_OPTIONAL_APPS=1"
-if "!INSTALL_CLAUDE_DESKTOP!"=="1" set "NEED_OPTIONAL_APPS=1"
-if "!INSTALL_CLAUDE_CODE!"=="1" set "NEED_OPTIONAL_APPS=1"
-if "!INSTALL_CHATGPT!"=="1" set "NEED_OPTIONAL_APPS=1"
-if "!INSTALL_CODEX_CLI!"=="1" set "NEED_OPTIONAL_APPS=1"
-if "!INSTALL_PERPLEXITY!"=="1" set "NEED_OPTIONAL_APPS=1"
-if "!INSTALL_PERPLEXITY_COMET!"=="1" set "NEED_OPTIONAL_APPS=1"
+for /f "usebackq tokens=1 delims=|" %%a in ("%SCRIPT_DIR%config\optional-apps.list") do call :mark_optional_enabled "%%a" NEED_OPTIONAL_APPS
+set "NEED_OPTIONAL_CLI=0"
+for /f "usebackq tokens=1 delims=|" %%a in ("%SCRIPT_DIR%config\optional-cli.list") do call :mark_optional_enabled "%%a" NEED_OPTIONAL_CLI
+if "!INSTALL_GEMINI_CLI!"=="1" set "NEED_OPTIONAL_CLI=1"
+exit /b 0
+
+:mark_optional_enabled
+set "OPTIONAL_FLAG=%~1"
+if "%OPTIONAL_FLAG%"=="" exit /b 0
+if "%OPTIONAL_FLAG:~0,1%"=="#" exit /b 0
+call set "OPTIONAL_ENABLED=%%%OPTIONAL_FLAG%%%"
+if "%OPTIONAL_ENABLED%"=="1" set "%~2=1"
 exit /b 0
 
 :: ---------------------------------------------------------------------------
@@ -703,12 +754,13 @@ call :report_tool "npm" "npm --version"
 call :report_tool "git" "git --version"
 call :report_tool "go" "go version"
 call :report_tool "php" "php -v"
-call :report_tool "pwsh" "pwsh -Version"
+call :report_tool "pwsh" "pwsh --version"
 call :report_tool "gh" "gh --version"
 call :report_tool "code" "code --version"
 call :report_tool "openclaw" "openclaw --version"
 call :report_tool "openrouter" "openrouter --version"
 call :run_optional_apps_health
+call :run_optional_cli_health
 
 if defined OPENROUTER_API_KEY (
     call :log "!I18N_maintain_openrouter_key_session!"
@@ -792,6 +844,10 @@ exit /b 0
 :: ---------------------------------------------------------------------------
 :run_optional_apps_health
 call "%SCRIPT_DIR%lib\optional-apps.cmd" health
+exit /b 0
+
+:run_optional_cli_health
+call "%SCRIPT_DIR%lib\optional-cli.cmd" health
 exit /b 0
 
 :: ---------------------------------------------------------------------------
