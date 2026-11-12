@@ -1,6 +1,6 @@
 # Dev Workstation Maintenance
 
-[![Version](https://img.shields.io/badge/version-1.1.0-blue.svg)](VERSION)
+[![Version](https://img.shields.io/badge/version-1.2.0-blue.svg)](VERSION)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 **English** · [Русский](README.ru.md)
@@ -15,7 +15,7 @@ Python is required for IDEs and AI tools (Cursor, Antigravity, Claude Code, Chat
 
 Script UI is localized: **English** (default) and **Russian** (`en` / `ru`). Optional `auto` follows the Windows UI language.
 
-Current project version: **1.1.0** (see [`VERSION`](VERSION); also `VERSION` in `config/project.ini`).
+Current project version: **1.2.0** (see [`VERSION`](VERSION); also `VERSION` in `config/project.ini`).
 
 License: **MIT** — see [LICENSE](LICENSE).
 
@@ -30,7 +30,7 @@ License: **MIT** — see [LICENSE](LICENSE).
 - npm self-update and global package update + `npm doctor`
 - Health checks: Python, pip, Node, npm, Git, Go, PHP, PowerShell, gh, VS Code, OpenClaw
 - Optional AI workstation suite via verified WinGet IDs: Cursor, Codex, Kimi, Claude, Antigravity, Devin, GitHub Copilot CLI, Windsurf, OpenCode, Aide, and Perplexity
-- Gemini CLI via its official scoped npm package (`@google/gemini-cli`)
+- Gemini CLI and DeepSeek Harness via their official scoped npm packages (`@google/gemini-cli`, `@deepseek-ai/dsh`)
 - Optional: OpenClaw (official `install.ps1` or npm)
 - Optional: OpenRouter (API key, env vars, CLI)
 - Logs under `/logs/` (directory is in `.gitignore`, not published)
@@ -104,6 +104,7 @@ maintain-dev-workstation.cmd [options]
 | `--with-codex` | Install / upgrade Codex desktop and Codex CLI |
 | `--with-kimi` | Install / upgrade Kimi Code desktop and CLI |
 | `--with-gemini-cli` | Install / upgrade Gemini CLI from the official npm package |
+| `--with-deepseek-harness` | Install / upgrade DeepSeek Harness (`dsh`) |
 | `--with-devin` | Install / upgrade Devin desktop and CLI |
 | `--with-copilot-cli` | Install / upgrade GitHub Copilot CLI |
 | `--with-windsurf` | Install / upgrade Windsurf IDE |
@@ -174,6 +175,9 @@ maintain-dev-workstation.cmd --with-ai-apps
 :: A focused multi-surface setup
 maintain-dev-workstation.cmd --with-codex --with-kimi --with-gemini-cli --with-copilot-cli
 
+:: DeepSeek Harness CLI/web runtime
+maintain-dev-workstation.cmd --with-deepseek-harness
+
 :: OpenClaw + OpenRouter
 maintain-dev-workstation.cmd --with-openclaw --with-openrouter --openrouter-key sk-or-v1-XXX
 
@@ -199,7 +203,7 @@ Project-wide settings:
 LANGUAGE=en
 
 # SemVer (also in root VERSION file)
-VERSION=1.1.0
+VERSION=1.2.0
 
 # winget: machine | user | auto
 # machine = all users on this computer (default; usually needs Administrator)
@@ -260,6 +264,7 @@ INSTALL_OPENCODE_DESKTOP=0
 INSTALL_OPENCODE_CLI=0
 INSTALL_AIDE=0
 INSTALL_GEMINI_CLI=0
+INSTALL_DEEPSEEK_HARNESS=0
 INSTALL_PERPLEXITY=0
 INSTALL_PERPLEXITY_COMET=0
 ```
@@ -271,17 +276,32 @@ AI desktop / IDE apps for winget. Format: `FLAG|WINGET_ID|DISPLAY_NAME|CLI_TOOL|
 ```
 INSTALL_CURSOR|Anysphere.Cursor|Cursor|cursor|cursor --version
 INSTALL_CLAUDE_CODE|Anthropic.ClaudeCode|Claude Code|claude|claude --version
-INSTALL_CHATGPT|9PLM9XGG6VKS|ChatGPT (incl. Codex)||
+INSTALL_CHATGPT|OpenAI.ChatGPT|Codex desktop (ChatGPT)||
 INSTALL_CODEX_CLI|OpenAI.Codex|Codex CLI|codex|codex --version
 ```
 
-> **ChatGPT vs Codex:** Store ChatGPT is a single OpenAI desktop app (`OpenAI.Codex_*`) that already includes the Codex agent. Only **Codex CLI** is installed separately (`--with-codex-cli`).
+> **ChatGPT vs Codex:** the `OpenAI.ChatGPT` package supplies the OpenAI desktop surface that includes Codex. **Codex CLI** remains a separate package (`--with-codex-cli`).
 
 Flags from `optional.ini` or CLI (`--with-cursor`, `--with-chatgpt`, `--with-codex-cli`, etc.) enable install/upgrade for the matching row.
 
-WinGet IDs in this list were re-verified locally on 2026-11-13. `config/optional-cli.list` is the equivalent list for official scoped npm packages; it currently carries Gemini CLI because WinGet has no verified package for it.
+WinGet IDs in this list were re-verified locally on 2026-11-13. `config/optional-cli.list` is the equivalent list for official scoped npm packages; it currently carries Gemini CLI and DeepSeek Harness because WinGet has no verified packages for them.
+
+### `config/optional-cli.list`
+
+Official npm-distributed AI CLIs. Format: `FLAG|NPM_PACKAGE|DISPLAY_NAME|CLI_TOOL|CLI_CMD`
+
+```
+INSTALL_GEMINI_CLI|@google/gemini-cli|Gemini CLI|gemini|gemini --version
+INSTALL_DEEPSEEK_HARNESS|@deepseek-ai/dsh|DeepSeek Harness|dsh|dsh --version
+```
 
 Cursor Agent (`cursor-agent`) is not installed natively by this Windows script: Cursor's official CLI installer supports macOS, Linux, and Windows through WSL. The Cursor IDE itself and its `cursor` launcher remain covered here.
+
+### DeepSeek Harness and ECC
+
+`--with-deepseek-harness` installs the official `@deepseek-ai/dsh` package and verifies `dsh --version`. DSH discovers `SKILL.md` files natively from project and user `.dsh/skills` / `.agents/skills` roots, so skills do not need conversion.
+
+ECC hook integration is intentionally not automated: it embeds the reviewed ECC checkout's absolute path and modifies a selected DSH profile. Generate the bridge config from that checkout, then mount `@deepseek-ai/dsh-hooks-claude-code` with a bare `insert` in the profile's `cordis.patch.yml`. Always verify with `dsh --profile PROFILE --dump-config`; composition can report a dropped entry on stderr while returning exit code 0.
 
 ### `config/cleanup.ini`
 
@@ -342,7 +362,7 @@ Task `DevWorkstationMaintenance` runs on the 1st of each month at 09:00.
 ```
 dev-workstation-maintenance/
 ├── LICENSE                        # MIT
-├── VERSION                        # Project SemVer (currently 1.1.0)
+├── VERSION                        # Project SemVer (currently 1.2.0)
 ├── CHANGELOG.md                   # Keep a Changelog
 ├── SECURITY.md / SECURITY.ru.md   # Security policy (GitHub Security tab)
 ├── CONTRIBUTING.md / .ru.md       # Contribution guide

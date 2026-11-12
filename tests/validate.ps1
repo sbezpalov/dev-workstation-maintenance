@@ -148,6 +148,7 @@ if ($env:OS -eq 'Windows_NT' -and $env:ComSpec) {
     Assert-ProjectCondition ($LASTEXITCODE -eq 0) "maintain-dev-workstation.cmd --help failed with $LASTEXITCODE"
     $mainHelpText = $mainHelp -join "`n"
     Assert-ProjectCondition ($mainHelpText.Contains('--language en|ru|auto')) 'Main help has an invalid language option'
+    Assert-ProjectCondition ($mainHelpText.Contains('--with-deepseek-harness')) 'Main help is missing DeepSeek Harness'
     Assert-ProjectCondition (-not $mainHelpText.Contains('^^|')) 'Main help contains leaked caret escaping'
 
     $cleanupLauncher = Join-Path $repoRoot 'clean_disk.cmd'

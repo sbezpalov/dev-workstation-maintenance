@@ -1,6 +1,6 @@
 # Dev Workstation Maintenance
 
-[![Version](https://img.shields.io/badge/version-1.1.0-blue.svg)](VERSION)
+[![Version](https://img.shields.io/badge/version-1.2.0-blue.svg)](VERSION)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 [English](README.md) · **Русский**
@@ -15,7 +15,7 @@ Python нужен для IDE и AI-инструментов (Cursor, Antigravity
 
 Интерфейс скриптов локализован: **английский** (по умолчанию) и **русский** (`en` / `ru`). Опция `auto` следует языку интерфейса Windows.
 
-Текущая версия проекта: **1.1.0** (файл [`VERSION`](VERSION), также `VERSION` в `config/project.ini`).
+Текущая версия проекта: **1.2.0** (файл [`VERSION`](VERSION), также `VERSION` в `config/project.ini`).
 
 Лицензия: **MIT** — см. [LICENSE](LICENSE).
 
@@ -30,7 +30,7 @@ Python нужен для IDE и AI-инструментов (Cursor, Antigravity
 - Обновление npm и глобальных npm-пакетов + `npm doctor`
 - Health-check: Python, pip, Node, npm, Git, Go, PHP, PowerShell, gh, VS Code, OpenClaw
 - Опциональный набор AI-инструментов через проверенные WinGet ID: Cursor, Codex, Kimi, Claude, Antigravity, Devin, GitHub Copilot CLI, Windsurf, OpenCode, Aide и Perplexity
-- Gemini CLI через официальный scoped npm-пакет (`@google/gemini-cli`)
+- Gemini CLI и DeepSeek Harness через официальные scoped npm-пакеты (`@google/gemini-cli`, `@deepseek-ai/dsh`)
 - Опционально: OpenClaw (официальный `install.ps1` или npm)
 - Опционально: OpenRouter (API-ключ, env vars, CLI)
 - Журналы в `/logs/` (каталог в `.gitignore`, в публичный репозиторий не попадает)
@@ -104,6 +104,7 @@ maintain-dev-workstation.cmd [options]
 | `--with-codex` | Установить / обновить Codex desktop и Codex CLI |
 | `--with-kimi` | Установить / обновить Kimi Code desktop и CLI |
 | `--with-gemini-cli` | Установить / обновить Gemini CLI из официального npm-пакета |
+| `--with-deepseek-harness` | Установить / обновить DeepSeek Harness (`dsh`) |
 | `--with-devin` | Установить / обновить Devin desktop и CLI |
 | `--with-copilot-cli` | Установить / обновить GitHub Copilot CLI |
 | `--with-windsurf` | Установить / обновить Windsurf IDE |
@@ -174,6 +175,9 @@ maintain-dev-workstation.cmd --with-ai-apps
 :: Выборочный набор с desktop и CLI-инструментами
 maintain-dev-workstation.cmd --with-codex --with-kimi --with-gemini-cli --with-copilot-cli
 
+:: DeepSeek Harness CLI/web runtime
+maintain-dev-workstation.cmd --with-deepseek-harness
+
 :: OpenClaw + OpenRouter
 maintain-dev-workstation.cmd --with-openclaw --with-openrouter --openrouter-key sk-or-v1-XXX
 
@@ -199,7 +203,7 @@ clean_disk.cmd --language ru -DryRun
 LANGUAGE=en
 
 # SemVer (also in root VERSION file)
-VERSION=1.1.0
+VERSION=1.2.0
 
 # winget: machine | user | auto
 # machine = на компьютер / всех пользователей (по умолчанию; обычно нужен Administrator)
@@ -260,6 +264,7 @@ INSTALL_OPENCODE_DESKTOP=0
 INSTALL_OPENCODE_CLI=0
 INSTALL_AIDE=0
 INSTALL_GEMINI_CLI=0
+INSTALL_DEEPSEEK_HARNESS=0
 INSTALL_PERPLEXITY=0
 INSTALL_PERPLEXITY_COMET=0
 ```
@@ -271,17 +276,32 @@ INSTALL_PERPLEXITY_COMET=0
 ```
 INSTALL_CURSOR|Anysphere.Cursor|Cursor|cursor|cursor --version
 INSTALL_CLAUDE_CODE|Anthropic.ClaudeCode|Claude Code|claude|claude --version
-INSTALL_CHATGPT|9PLM9XGG6VKS|ChatGPT (incl. Codex)||
+INSTALL_CHATGPT|OpenAI.ChatGPT|Codex desktop (ChatGPT)||
 INSTALL_CODEX_CLI|OpenAI.Codex|Codex CLI|codex|codex --version
 ```
 
-> **ChatGPT vs Codex:** desktop ChatGPT из Store — единое приложение OpenAI (`OpenAI.Codex_*`), в нём уже есть агент Codex. Отдельно ставится только **Codex CLI** (`--with-codex-cli`).
+> **ChatGPT vs Codex:** пакет `OpenAI.ChatGPT` предоставляет desktop-интерфейс OpenAI, включающий Codex. **Codex CLI** остаётся отдельным пакетом (`--with-codex-cli`).
 
 Флаги из `optional.ini` или CLI (`--with-cursor`, `--with-chatgpt`, `--with-codex-cli` и т.д.) включают установку / обновление соответствующей строки.
 
-WinGet ID в этом списке повторно проверены локально 13.11.2026. `config/optional-cli.list` — аналогичный список официальных scoped npm-пакетов; сейчас в нём находится Gemini CLI, поскольку проверенного WinGet-пакета для него нет.
+WinGet ID в этом списке повторно проверены локально 13.11.2026. `config/optional-cli.list` — аналогичный список официальных scoped npm-пакетов; сейчас в нём находятся Gemini CLI и DeepSeek Harness, поскольку проверенных WinGet-пакетов для них нет.
+
+### `config/optional-cli.list`
+
+Официальные AI CLI, распространяемые через npm. Формат: `FLAG|NPM_PACKAGE|DISPLAY_NAME|CLI_TOOL|CLI_CMD`
+
+```
+INSTALL_GEMINI_CLI|@google/gemini-cli|Gemini CLI|gemini|gemini --version
+INSTALL_DEEPSEEK_HARNESS|@deepseek-ai/dsh|DeepSeek Harness|dsh|dsh --version
+```
 
 Cursor Agent (`cursor-agent`) нативно этим Windows-скриптом не устанавливается: официальный установщик Cursor CLI поддерживает macOS, Linux и Windows через WSL. Cursor IDE и его launcher `cursor` здесь поддерживаются.
+
+### DeepSeek Harness и ECC
+
+`--with-deepseek-harness` устанавливает официальный пакет `@deepseek-ai/dsh` и проверяет `dsh --version`. DSH нативно обнаруживает `SKILL.md` в проектных и пользовательских каталогах `.dsh/skills` / `.agents/skills`, поэтому конвертация skills не требуется.
+
+Интеграция ECC hooks намеренно не автоматизирована: она сохраняет абсолютный путь проверенного checkout ECC и меняет выбранный профиль DSH. Конфигурация bridge генерируется из этого checkout, после чего `@deepseek-ai/dsh-hooks-claude-code` подключается через корневой `insert` в `cordis.patch.yml` профиля. Результат обязательно проверяется командой `dsh --profile PROFILE --dump-config`: ошибка композиции может попасть только в stderr при коде завершения 0.
 
 ### `config/cleanup.ini`
 
@@ -342,7 +362,7 @@ register-scheduled-task.cmd
 ```
 dev-workstation-maintenance/
 ├── LICENSE                        # MIT
-├── VERSION                        # SemVer проекта (сейчас 1.1.0)
+├── VERSION                        # SemVer проекта (сейчас 1.2.0)
 ├── CHANGELOG.md                   # История изменений (Keep a Changelog)
 ├── SECURITY.md / SECURITY.ru.md   # Политика безопасности (вкладка Security)
 ├── CONTRIBUTING.md / .ru.md       # Как участвовать в проекте

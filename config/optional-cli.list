@@ -3,3 +3,4 @@
 # Keep this list for tools without a verified WinGet package.
 #
 INSTALL_GEMINI_CLI|@google/gemini-cli|Gemini CLI|gemini|gemini --version
+INSTALL_DEEPSEEK_HARNESS|@deepseek-ai/dsh|DeepSeek Harness|dsh|dsh --version

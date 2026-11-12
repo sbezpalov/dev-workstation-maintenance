@@ -17,7 +17,7 @@ set "VERSION_FILE=%SCRIPT_DIR%VERSION"
 set "LOG_DIR=%SCRIPT_DIR%logs"
 set "WINGET_SCOPE=machine"
 set "WINGET_SCOPE_ARGS="
-set "PROJECT_VERSION=1.1.0"
+set "PROJECT_VERSION=1.2.0"
 set "TIMESTAMP="
 for /f "tokens=2 delims==" %%i in ('wmic os get localdatetime /value 2^>nul') do set "dt=%%i"
 if defined dt (
@@ -36,7 +36,7 @@ set "LOG_FILE=%LOG_DIR%\maintain_%TIMESTAMP%.log"
 if exist "%VERSION_FILE%" (
     set /p PROJECT_VERSION=<"%VERSION_FILE%"
 )
-if not defined PROJECT_VERSION set "PROJECT_VERSION=1.1.0"
+if not defined PROJECT_VERSION set "PROJECT_VERSION=1.2.0"
 
 set "SHOW_HELP=0"
 set "DRY_RUN=0"
@@ -147,6 +147,10 @@ if /i "!ARG!"=="--with-kimi" (
 )
 if /i "!ARG!"=="--with-gemini-cli" (
     set "INSTALL_GEMINI_CLI=1"
+    goto :continue_args
+)
+if /i "!ARG!"=="--with-deepseek-harness" (
+    set "INSTALL_DEEPSEEK_HARNESS=1"
     goto :continue_args
 )
 if /i "!ARG!"=="--with-devin" (
@@ -318,6 +322,7 @@ echo !I18N_maintain_usage_opt_codex_cli!
 echo !I18N_maintain_usage_opt_codex!
 echo !I18N_maintain_usage_opt_kimi!
 echo !I18N_maintain_usage_opt_gemini_cli!
+echo !I18N_maintain_usage_opt_deepseek_harness!
 echo !I18N_maintain_usage_opt_devin!
 echo !I18N_maintain_usage_opt_copilot_cli!
 echo !I18N_maintain_usage_opt_windsurf!
