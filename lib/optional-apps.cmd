@@ -26,8 +26,10 @@ for /f "usebackq tokens=1,2,3,4,5 delims=|" %%a in ("%OPTIONAL_APPS_FILE%") do (
         call :process_app "%%a" "%%b" "%%c" "%%d" "%%e"
     )
 )
-if !APPS_OK! gtr 0 call :log "!I18N_optional_apps_summary_ok!"
+set /a APPS_RUN=APPS_OK+APPS_FAIL
+if !APPS_RUN! gtr 0 call :log "!I18N_optional_apps_summary_ok!"
 if !APPS_SKIP! gtr 0 call :log "!I18N_optional_apps_summary_skip!"
+if !APPS_FAIL! gtr 0 exit /b 1
 exit /b 0
 
 :process_app
@@ -51,10 +53,11 @@ if "!DRY_RUN!"=="1" (
 )
 
 set "APP_ACTION=install"
-winget list --id "%APP_ID%" --exact --disable-interactivity >nul 2>&1
+winget list --id "%APP_ID%" --exact --accept-source-agreements --disable-interactivity >nul 2>&1
 if !ERRORLEVEL! == 0 set "APP_ACTION=upgrade"
 
 call :log "!I18N_optional_apps_winget_action!"
+set "WG_UP_TO_DATE=0"
 if /i "!APP_ACTION!"=="upgrade" (
     call :winget_do_app upgrade "%APP_ID%"
 ) else (
@@ -64,6 +67,9 @@ if /i "!APP_ACTION!"=="upgrade" (
 if !ERRORLEVEL! neq 0 (
     call :log "!I18N_optional_apps_warn!"
     set /a APPS_FAIL+=1
+) else if "!WG_UP_TO_DATE!"=="1" (
+    call :log "!I18N_optional_apps_up_to_date!"
+    set /a APPS_OK+=1
 ) else (
     call :log "!I18N_optional_apps_ok!"
     set /a APPS_OK+=1
@@ -73,20 +79,28 @@ exit /b 0
 :winget_do_app
 set "WG_ACTION=%~1"
 set "WG_ID=%~2"
+set "WG_UP_TO_DATE=0"
 if /i "%WG_ACTION%"=="upgrade" (
     winget upgrade --id "%WG_ID%" --exact !WINGET_SCOPE_ARGS! --accept-source-agreements --accept-package-agreements --disable-interactivity >> "!LOG_FILE!" 2>&1
 ) else (
     winget install --id "%WG_ID%" --exact !WINGET_SCOPE_ARGS! --accept-source-agreements --accept-package-agreements --disable-interactivity >> "!LOG_FILE!" 2>&1
 )
-if !ERRORLEVEL! == 0 exit /b 0
-if "!WINGET_SCOPE_ARGS!"=="" exit /b 1
+set "WG_RC=!ERRORLEVEL!"
+if !WG_RC! == 0 exit /b 0
+if "!WG_RC!"=="-1978335189" set "WG_UP_TO_DATE=1" & exit /b 0
+if "!WG_RC!"=="-1978335135" set "WG_UP_TO_DATE=1" & exit /b 0
+if "!WINGET_SCOPE_ARGS!"=="" exit /b !WG_RC!
 call :log "!I18N_maintain_winget_scope_fallback!"
 if /i "%WG_ACTION%"=="upgrade" (
     winget upgrade --id "%WG_ID%" --exact --accept-source-agreements --accept-package-agreements --disable-interactivity >> "!LOG_FILE!" 2>&1
 ) else (
     winget install --id "%WG_ID%" --exact --accept-source-agreements --accept-package-agreements --disable-interactivity >> "!LOG_FILE!" 2>&1
 )
-exit /b !ERRORLEVEL!
+set "WG_RC=!ERRORLEVEL!"
+if !WG_RC! == 0 exit /b 0
+if "!WG_RC!"=="-1978335189" set "WG_UP_TO_DATE=1" & exit /b 0
+if "!WG_RC!"=="-1978335135" set "WG_UP_TO_DATE=1" & exit /b 0
+exit /b !WG_RC!
 
 :: ---------------------------------------------------------------------------
 :health
@@ -139,27 +153,22 @@ if "!OPTIONAL_APPS_HAS_WINGET!"=="0" (
     goto :report_app_done
 )
 
-winget list --id "%APP_ID%" --exact --disable-interactivity 2>nul | findstr /i /c:"%APP_ID%" >nul 2>&1
-if !ERRORLEVEL! neq 0 (
-    call :log "!I18N_optional_apps_not_installed!"
-) else (
-    set "APP_VER="
-    set "FOUND=0"
-    for /f "usebackq delims=" %%i in (`winget list --id "%APP_ID%" --exact --disable-interactivity 2^>nul ^| findstr /i /c:"%APP_ID%"`) do (
-        set "FOUND=1"
-        set "LINE=%%i"
-        set "VERSION_PART=!LINE:*%APP_ID%=!"
-        for /f "tokens=1" %%v in ("!VERSION_PART!") do set "APP_VER=%%v"
-    )
-    if "!FOUND!"=="1" (
-        if defined APP_VER (
-            call :log "!I18N_optional_apps_installed_version!"
-        ) else (
-            call :log "!I18N_optional_apps_installed!"
-        )
+set "APP_VER="
+set "FOUND=0"
+for /f "usebackq delims=" %%i in (`winget list --id "%APP_ID%" --exact --accept-source-agreements --disable-interactivity 2^>nul ^| findstr /i /c:"%APP_ID%"`) do (
+    set "FOUND=1"
+    set "LINE=%%i"
+    set "VERSION_PART=!LINE:*%APP_ID%=!"
+    for /f "tokens=1" %%v in ("!VERSION_PART!") do set "APP_VER=%%v"
+)
+if "!FOUND!"=="1" (
+    if defined APP_VER (
+        call :log "!I18N_optional_apps_installed_version!"
     ) else (
-        call :log "!I18N_optional_apps_not_installed!"
+        call :log "!I18N_optional_apps_installed!"
     )
+) else (
+    call :log "!I18N_optional_apps_not_installed!"
 )
 :report_app_done
 exit /b 0
@@ -171,7 +180,7 @@ if not defined MSG (
     echo.
     if defined LOG_FILE echo.>> "!LOG_FILE!"
 ) else (
-    echo !MSG!
-    if defined LOG_FILE echo !MSG!>> "!LOG_FILE!"
+    echo(!MSG!
+    if defined LOG_FILE echo(!MSG!>> "!LOG_FILE!"
 )
 exit /b 0

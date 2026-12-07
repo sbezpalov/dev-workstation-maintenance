@@ -16,22 +16,11 @@ set "PROJECT_FILE=%SCRIPT_DIR%config\project.ini"
 set "VERSION_FILE=%SCRIPT_DIR%VERSION"
 set "LOG_DIR=%SCRIPT_DIR%logs"
 set "WINGET_SCOPE=machine"
+set "WINGET_SCOPE_CLI=0"
 set "WINGET_SCOPE_ARGS="
 set "PROJECT_VERSION=1.2.0"
 set "TIMESTAMP="
-for /f "tokens=2 delims==" %%i in ('wmic os get localdatetime /value 2^>nul') do set "dt=%%i"
-if defined dt (
-    set "TIMESTAMP=!dt:~0,8!_!dt:~8,6!"
-) else (
-    for /f %%i in ('powershell -NoProfile -Command "Get-Date -Format 'yyyyMMdd_HHmmss'" 2^>nul') do set "TIMESTAMP=%%i"
-)
-if not defined TIMESTAMP (
-    set "TIMESTAMP=%DATE:~-4%%DATE:~3,2%%DATE:~0,2%_%TIME:~0,2%%TIME:~3,2%%TIME:~6,2%"
-    set "TIMESTAMP=!TIMESTAMP: =0!"
-    set "TIMESTAMP=!TIMESTAMP:/=-!"
-    set "TIMESTAMP=!TIMESTAMP::=-!"
-)
-set "LOG_FILE=%LOG_DIR%\maintain_%TIMESTAMP%.log"
+set "LOG_FILE="
 
 if exist "%VERSION_FILE%" (
     set /p PROJECT_VERSION=<"%VERSION_FILE%"
@@ -46,22 +35,15 @@ set "SKIP_WINGET=0"
 set "PKG_OK=0"
 set "PKG_FAIL=0"
 set "PKG_SKIP=0"
-set "INSTALL_OPENCLAW=0"
-set "INSTALL_OPENROUTER=0"
-set "INSTALL_CURSOR=0"
-set "INSTALL_ANTIGRAVITY=0"
-set "INSTALL_ANTIGRAVITY_CLI=0"
-set "INSTALL_CLAUDE_DESKTOP=0"
-set "INSTALL_CLAUDE_CODE=0"
-set "INSTALL_CHATGPT=0"
-set "INSTALL_CODEX_CLI=0"
-set "INSTALL_PERPLEXITY=0"
-set "INSTALL_PERPLEXITY_COMET=0"
+set "RUN_ERRORS=0"
+set "ARG_ERROR="
 set "OPENCLAW_ONBOARD=0"
 set "OPENCLAW_INSTALL_METHOD=installer"
+set "OPENCLAW_INSTALL_METHOD_CLI=0"
 set "OPENROUTER_CLI_PACKAGE=@openrouter/cli"
 set "OPENROUTER_API_KEY="
 set "PROJECT_LANGUAGE="
+call :init_optional_defaults
 
 :parse_args
 set "ARG=%~1"
@@ -193,23 +175,11 @@ if /i "!ARG!"=="--openclaw-onboard" (
 )
 if /i "!ARG!"=="--openclaw-npm" (
     set "OPENCLAW_INSTALL_METHOD=npm"
+    set "OPENCLAW_INSTALL_METHOD_CLI=1"
     goto :continue_args
 )
-if /i "!ARG!"=="--openrouter-key" (
-    if "%~2"=="" (
-        set "ARG_ERROR=--openrouter-key requires a value"
-        goto :args_done
-    )
-    shift
-    set "OPENROUTER_API_KEY=%~2"
-    set "INSTALL_OPENROUTER=1"
-    goto :continue_args
-)
-if /i "!ARG:~0,17!"=="--openrouter-key=" (
-    set "OPENROUTER_API_KEY=!ARG:~17!"
-    set "INSTALL_OPENROUTER=1"
-    goto :continue_args
-)
+if /i "!ARG!"=="--openrouter-key" goto :read_openrouter_key
+if /i "!ARG:~0,17!"=="--openrouter-key=" goto :read_openrouter_key_eq
 if /i "!ARG!"=="--language" (
     if "%~2"=="" (
         set "ARG_ERROR=--language requires a value"
@@ -242,19 +212,51 @@ if /i "!ARG:~0,8!"=="--scope=" (
 set "ARG_ERROR=Unknown option: !ARG!"
 goto :args_done
 
+:read_openrouter_key
+if "%~2"=="" (
+    set "ARG_ERROR=--openrouter-key requires a value"
+    goto :args_done
+)
+setlocal DisableDelayedExpansion
+set "RAW_KEY=%~2"
+set "SAFE_KEY=%RAW_KEY:^=^^%"
+set "SAFE_KEY=%SAFE_KEY:!=^!%"
+if defined SAFE_KEY (
+    for /f delims^=^ eol^= %%K in ("%SAFE_KEY%") do (
+        endlocal
+        set "OPENROUTER_API_KEY=%%K"
+    )
+) else (
+    endlocal
+    set "OPENROUTER_API_KEY="
+)
+set "INSTALL_OPENROUTER=1"
+shift
+goto :continue_args
+
+:read_openrouter_key_eq
+setlocal DisableDelayedExpansion
+set "RAW_ARG=%~1"
+set "RAW_KEY=%RAW_ARG:~17%"
+set "SAFE_KEY=%RAW_KEY:^=^^%"
+set "SAFE_KEY=%SAFE_KEY:!=^!%"
+if defined SAFE_KEY (
+    for /f delims^=^ eol^= %%K in ("%SAFE_KEY%") do (
+        endlocal
+        set "OPENROUTER_API_KEY=%%K"
+    )
+) else (
+    endlocal
+    set "OPENROUTER_API_KEY="
+)
+set "INSTALL_OPENROUTER=1"
+goto :continue_args
+
 :continue_args
 shift
 goto :parse_args
 
 :args_done
-if not exist "%LOG_DIR%" mkdir "%LOG_DIR%" >nul 2>&1
-
-call "%SCRIPT_DIR%lib\i18n.cmd" init
-if !ERRORLEVEL! neq 0 (
-    echo [error] Failed to initialize localization.
-    exit /b 1
-)
-
 if defined PROJECT_LANGUAGE (
     set "LANGUAGE_VALID=0"
     for %%L in (en ru auto) do if /i "!PROJECT_LANGUAGE!"=="%%L" set "LANGUAGE_VALID=1"
@@ -262,12 +264,19 @@ if defined PROJECT_LANGUAGE (
 )
 
 if defined ARG_ERROR (
-    echo [error] !ARG_ERROR!
+    echo([error] !ARG_ERROR!
     exit /b 2
+)
+
+call "%SCRIPT_DIR%lib\i18n.cmd" init
+if !ERRORLEVEL! neq 0 (
+    echo([error] Failed to initialize localization.
+    exit /b 1
 )
 
 if "!SHOW_HELP!"=="1" goto :usage
 
+call :init_logging
 call :load_project_config
 
 call :log "============================================================"
@@ -284,6 +293,7 @@ call :check_prerequisites || exit /b 1
 call :refresh_path
 
 if "%SKIP_WINGET%"=="0" call :run_winget_maintenance
+if !PKG_FAIL! gtr 0 set /a RUN_ERRORS+=PKG_FAIL
 if "%SKIP_PIP%"=="0" call :run_pip_maintenance
 if "%SKIP_NPM%"=="0" call :run_npm_maintenance
 if "!NEED_OPTIONAL!"=="1" call :run_optional_ai
@@ -297,6 +307,7 @@ call :log "!I18N_maintain_finished!"
 call :log "============================================================"
 call :log ""
 call :log "!I18N_maintain_done!"
+if !RUN_ERRORS! gtr 0 exit /b 1
 exit /b 0
 
 :usage
@@ -353,7 +364,7 @@ goto :check_config_required
 where winget >nul 2>&1
 if !ERRORLEVEL! neq 0 (
     call :log "!I18N_maintain_winget_missing!"
-    echo !I18N_maintain_winget_missing_echo!
+    call :print_i18n I18N_maintain_winget_missing_echo
     exit /b 1
 )
 
@@ -370,6 +381,49 @@ call :log "!I18N_maintain_config_ok!"
 exit /b 0
 
 :: ---------------------------------------------------------------------------
+:init_logging
+if not exist "%LOG_DIR%" mkdir "%LOG_DIR%" >nul 2>&1
+for /f %%i in ('powershell -NoProfile -Command "Get-Date -Format 'yyyyMMdd_HHmmss'" 2^>nul') do set "TIMESTAMP=%%i"
+if not defined TIMESTAMP (
+    for /f "tokens=2 delims==" %%i in ('wmic os get localdatetime /value 2^>nul') do set "dt=%%i"
+    if defined dt set "TIMESTAMP=!dt:~0,8!_!dt:~8,6!"
+)
+if not defined TIMESTAMP (
+    set "TIMESTAMP=%DATE:~-4%%DATE:~3,2%%DATE:~0,2%_%TIME:~0,2%%TIME:~3,2%%TIME:~6,2%"
+    set "TIMESTAMP=!TIMESTAMP: =0!"
+    set "TIMESTAMP=!TIMESTAMP:/=-!"
+    set "TIMESTAMP=!TIMESTAMP::=-!"
+    set "TIMESTAMP=!TIMESTAMP:.=-!"
+)
+set "LOG_FILE=%LOG_DIR%\maintain_%TIMESTAMP%.log"
+set "LOG_SEQ=1"
+:ensure_unique_log
+if exist "!LOG_FILE!" (
+    set "LOG_FILE=%LOG_DIR%\maintain_%TIMESTAMP%_!LOG_SEQ!.log"
+    set /a LOG_SEQ+=1
+    goto :ensure_unique_log
+)
+exit /b 0
+
+:: ---------------------------------------------------------------------------
+:init_optional_defaults
+set "INSTALL_OPENCLAW=0"
+set "INSTALL_OPENROUTER=0"
+if exist "%SCRIPT_DIR%config\optional-apps.list" (
+    for /f "usebackq tokens=1 delims=|" %%a in ("%SCRIPT_DIR%config\optional-apps.list") do (
+        set "OPTIONAL_FLAG=%%a"
+        if not "!OPTIONAL_FLAG:~0,1!"=="#" if not "%%a"=="" set "%%a=0"
+    )
+)
+if exist "%SCRIPT_DIR%config\optional-cli.list" (
+    for /f "usebackq tokens=1 delims=|" %%a in ("%SCRIPT_DIR%config\optional-cli.list") do (
+        set "OPTIONAL_FLAG=%%a"
+        if not "!OPTIONAL_FLAG:~0,1!"=="#" if not "%%a"=="" set "%%a=0"
+    )
+)
+exit /b 0
+
+:: ---------------------------------------------------------------------------
 :load_project_config
 if not exist "%PROJECT_FILE%" exit /b 0
 
@@ -377,7 +431,11 @@ for /f "usebackq eol=# tokens=1,* delims==" %%a in ("%PROJECT_FILE%") do (
     set "KEY=%%a"
     set "VAL=%%b"
     if defined KEY (
-        if defined VAL set "VAL=!VAL: =!"
+        for /f "tokens=1" %%K in ("!KEY!") do set "KEY=%%K"
+        if defined VAL (
+            for /f "tokens=1 delims=#" %%V in ("!VAL!") do set "VAL=%%V"
+            set "VAL=!VAL: =!"
+        )
         if /i "!KEY!"=="WINGET_SCOPE" if not "!WINGET_SCOPE_CLI!"=="1" set "WINGET_SCOPE=!VAL!"
         if /i "!KEY!"=="VERSION" if defined VAL set "PROJECT_VERSION=!VAL!"
     )
@@ -412,13 +470,17 @@ for /f "usebackq eol=# tokens=1,* delims==" %%a in ("%OPTIONAL_FILE%") do (
     set "KEY=%%a"
     set "VAL=%%b"
     if defined KEY (
-        if defined VAL set "VAL=!VAL: =!"
+        for /f "tokens=1" %%K in ("!KEY!") do set "KEY=%%K"
+        if defined VAL (
+            for /f "tokens=1 delims=#" %%V in ("!VAL!") do set "VAL=%%V"
+            set "VAL=!VAL: =!"
+        )
         if /i "!KEY:~0,8!"=="INSTALL_" (
             call set "CURRENT_OPTIONAL_VALUE=%%!KEY!%%"
             if not "!CURRENT_OPTIONAL_VALUE!"=="1" set "!KEY!=!VAL!"
         )
         if /i "!KEY!"=="OPENCLAW_ONBOARD" if "!OPENCLAW_ONBOARD!"=="0" set "OPENCLAW_ONBOARD=!VAL!"
-        if /i "!KEY!"=="OPENCLAW_INSTALL_METHOD" set "OPENCLAW_INSTALL_METHOD=!VAL!"
+        if /i "!KEY!"=="OPENCLAW_INSTALL_METHOD" if not "!OPENCLAW_INSTALL_METHOD_CLI!"=="1" set "OPENCLAW_INSTALL_METHOD=!VAL!"
         if /i "!KEY!"=="OPENROUTER_CLI_PACKAGE" set "OPENROUTER_CLI_PACKAGE=!VAL!"
     )
 )
@@ -427,17 +489,20 @@ exit /b 0
 :: ---------------------------------------------------------------------------
 :run_optional_ai
 call "%SCRIPT_DIR%lib\optional-ai.cmd" install
+if !ERRORLEVEL! neq 0 set /a RUN_ERRORS+=1
 exit /b 0
 
 :: ---------------------------------------------------------------------------
 :run_optional_apps
 call "%SCRIPT_DIR%lib\optional-apps.cmd" install
+if !ERRORLEVEL! neq 0 set /a RUN_ERRORS+=1
 call :refresh_path
 exit /b 0
 
 :: ---------------------------------------------------------------------------
 :run_optional_cli
 call "%SCRIPT_DIR%lib\optional-cli.cmd" install
+if !ERRORLEVEL! neq 0 set /a RUN_ERRORS+=1
 call :refresh_path
 exit /b 0
 
@@ -462,7 +527,6 @@ set "NEED_OPTIONAL_APPS=0"
 for /f "usebackq tokens=1 delims=|" %%a in ("%SCRIPT_DIR%config\optional-apps.list") do call :mark_optional_enabled "%%a" NEED_OPTIONAL_APPS
 set "NEED_OPTIONAL_CLI=0"
 for /f "usebackq tokens=1 delims=|" %%a in ("%SCRIPT_DIR%config\optional-cli.list") do call :mark_optional_enabled "%%a" NEED_OPTIONAL_CLI
-if "!INSTALL_GEMINI_CLI!"=="1" set "NEED_OPTIONAL_CLI=1"
 exit /b 0
 
 :mark_optional_enabled
@@ -477,6 +541,17 @@ exit /b 0
 :refresh_path
 call :log "!I18N_maintain_path_refresh!"
 
+set "MERGED_PATH="
+where powershell >nul 2>&1
+if !ERRORLEVEL! == 0 (
+    for /f delims^=^ eol^= %%P in ('powershell -NoProfile -Command "$seen = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase); $out = New-Object 'System.Collections.Generic.List[string]'; foreach ($src in @([Environment]::GetEnvironmentVariable('Path', 'Machine'), [Environment]::GetEnvironmentVariable('Path', 'User'), $env:SESSION_BASE_PATH)) { if (-not $src) { continue }; foreach ($part in ($src -split ';')) { $p = $part.Trim(); if (-not $p) { continue }; $p = [Environment]::ExpandEnvironmentVariables($p); $key = $p.TrimEnd('\'); if ($seen.Add($key)) { [void]$out.Add($p) } } }; [Console]::Out.Write(($out -join ';'))" 2^>nul') do set "MERGED_PATH=%%P"
+)
+
+if defined MERGED_PATH (
+    set "PATH=!MERGED_PATH!"
+    exit /b 0
+)
+
 set "SYSPATH="
 set "USERPATH="
 set "SESSIONPATH=!SESSION_BASE_PATH!"
@@ -485,10 +560,21 @@ for /f "tokens=2*" %%a in ('reg query "HKLM\SYSTEM\CurrentControlSet\Control\Ses
 for /f "tokens=2*" %%a in ('reg query "HKCU\Environment" /v Path 2^>nul') do set "USERPATH=%%b"
 
 set "MERGED_PATH=!SYSPATH!"
-if defined USERPATH set "MERGED_PATH=!MERGED_PATH!;!USERPATH!"
-if defined SESSIONPATH set "MERGED_PATH=!MERGED_PATH!;!SESSIONPATH!"
+if defined USERPATH (
+    if defined MERGED_PATH (
+        set "MERGED_PATH=!MERGED_PATH!;!USERPATH!"
+    ) else (
+        set "MERGED_PATH=!USERPATH!"
+    )
+)
+if defined SESSIONPATH (
+    if defined MERGED_PATH (
+        set "MERGED_PATH=!MERGED_PATH!;!SESSIONPATH!"
+    ) else (
+        set "MERGED_PATH=!SESSIONPATH!"
+    )
+)
 if defined MERGED_PATH set "PATH=!MERGED_PATH!"
-call set "PATH=!PATH!"
 exit /b 0
 
 :: ---------------------------------------------------------------------------
@@ -539,12 +625,13 @@ if "%DRY_RUN%"=="1" (
     exit /b 0
 )
 
+set "WG_UP_TO_DATE=0"
 if /i "%ACTION%"=="upgrade" (
     call :winget_do upgrade "%PKG_ID%"
 ) else if /i "%ACTION%"=="install" (
     call :winget_do install "%PKG_ID%"
 ) else (
-    call :log "!I18N_maintain_winget_unknown!"
+    call :log_i18n I18N_maintain_winget_unknown
     set /a PKG_SKIP+=1
     exit /b 0
 )
@@ -552,6 +639,9 @@ if /i "%ACTION%"=="upgrade" (
 if !ERRORLEVEL! neq 0 (
     call :log "!I18N_maintain_winget_warn!"
     set /a PKG_FAIL+=1
+) else if "!WG_UP_TO_DATE!"=="1" (
+    call :log "!I18N_maintain_winget_up_to_date!"
+    set /a PKG_OK+=1
 ) else (
     call :log "!I18N_maintain_winget_ok!"
     set /a PKG_OK+=1
@@ -564,20 +654,28 @@ exit /b 0
 :winget_do
 set "WG_ACTION=%~1"
 set "WG_ID=%~2"
+set "WG_UP_TO_DATE=0"
 if /i "%WG_ACTION%"=="upgrade" (
     winget upgrade --id "%WG_ID%" --exact !WINGET_SCOPE_ARGS! --accept-source-agreements --accept-package-agreements --disable-interactivity >> "%LOG_FILE%" 2>&1
 ) else (
     winget install --id "%WG_ID%" --exact !WINGET_SCOPE_ARGS! --accept-source-agreements --accept-package-agreements --disable-interactivity >> "%LOG_FILE%" 2>&1
 )
-if !ERRORLEVEL! == 0 exit /b 0
-if "!WINGET_SCOPE_ARGS!"=="" exit /b 1
+set "WG_RC=!ERRORLEVEL!"
+if !WG_RC! == 0 exit /b 0
+if "!WG_RC!"=="-1978335189" set "WG_UP_TO_DATE=1" & exit /b 0
+if "!WG_RC!"=="-1978335135" set "WG_UP_TO_DATE=1" & exit /b 0
+if "!WINGET_SCOPE_ARGS!"=="" exit /b !WG_RC!
 call :log "!I18N_maintain_winget_scope_fallback!"
 if /i "%WG_ACTION%"=="upgrade" (
     winget upgrade --id "%WG_ID%" --exact --accept-source-agreements --accept-package-agreements --disable-interactivity >> "%LOG_FILE%" 2>&1
 ) else (
     winget install --id "%WG_ID%" --exact --accept-source-agreements --accept-package-agreements --disable-interactivity >> "%LOG_FILE%" 2>&1
 )
-exit /b !ERRORLEVEL!
+set "WG_RC=!ERRORLEVEL!"
+if !WG_RC! == 0 exit /b 0
+if "!WG_RC!"=="-1978335189" set "WG_UP_TO_DATE=1" & exit /b 0
+if "!WG_RC!"=="-1978335135" set "WG_UP_TO_DATE=1" & exit /b 0
+exit /b !WG_RC!
 
 :: Probe must exist and actually run (avoids WindowsApps store stubs).
 :probe_tool_ok
@@ -638,9 +736,11 @@ if "%DRY_RUN%"=="1" (
 
 call :log "!I18N_maintain_npm_update_self!"
 call npm.cmd install -g npm@latest >> "%LOG_FILE%" 2>&1
+if !ERRORLEVEL! neq 0 call :log "!I18N_maintain_npm_update_self_warn!"
 
 call :log "!I18N_maintain_npm_update_global!"
 call npm.cmd update -g >> "%LOG_FILE%" 2>&1
+if !ERRORLEVEL! neq 0 call :log "!I18N_maintain_npm_update_global_warn!"
 
 call :log "!I18N_maintain_npm_doctor!"
 call npm.cmd doctor >> "%LOG_FILE%" 2>&1
@@ -662,12 +762,18 @@ if "!PYTHON_OK!"=="0" (
     exit /b 0
 )
 
+call :pip_cmd -m pip --version >nul 2>&1
+if !ERRORLEVEL! neq 0 (
+    call :log "!I18N_maintain_pip_missing!"
+    exit /b 0
+)
+
 if "!USE_PY_LAUNCHER!"=="1" (
     for /f "delims=" %%v in ('py -3 --version 2^>nul') do call :log "[info] %%v !I18N_maintain_pip_via_py!"
     for /f "delims=" %%v in ('py -3 -m pip --version 2^>nul') do call :log "[info] %%v"
 ) else (
-    for /f "delims=" %%v in ('python --version 2^>nul') do call :log "[info] %%v"
-    for /f "delims=" %%v in ('python -m pip --version 2^>nul') do call :log "[info] %%v"
+    for /f "delims=" %%v in ('"!PYTHON_EXE!" --version 2^>nul') do call :log "[info] %%v"
+    for /f "delims=" %%v in ('"!PYTHON_EXE!" -m pip --version 2^>nul') do call :log "[info] %%v"
 )
 
 if "%DRY_RUN%"=="1" (
@@ -679,14 +785,15 @@ if "%DRY_RUN%"=="1" (
 
 call :log "!I18N_maintain_pip_upgrade!"
 call :pip_cmd -m pip install --upgrade pip >> "%LOG_FILE%" 2>&1
+if !ERRORLEVEL! neq 0 call :log "!I18N_maintain_pip_upgrade_warn!"
 
 call :log "!I18N_maintain_pip_outdated!"
 if "!USE_PY_LAUNCHER!"=="1" (
-    for /f "skip=2 tokens=1" %%p in ('py -3 -m pip list -o 2^>nul') do (
+    for /f "tokens=1 delims==" %%p in ('py -3 -m pip list --outdated --format=freeze 2^>nul') do (
         if not "%%p"=="" call :upgrade_pip_package "%%p"
     )
 ) else (
-    for /f "skip=2 tokens=1" %%p in ('python -m pip list -o 2^>nul') do (
+    for /f "tokens=1 delims==" %%p in ('"!PYTHON_EXE!" -m pip list --outdated --format=freeze 2^>nul') do (
         if not "%%p"=="" call :upgrade_pip_package "%%p"
     )
 )
@@ -718,11 +825,10 @@ if !ERRORLEVEL! == 0 (
 
 for /f "delims=" %%P in ('where python 2^>nul') do (
     set "CAND=%%P"
-    echo !CAND! | findstr /i "\\WindowsApps\\" >nul
+    echo(!CAND!| findstr /i "\\WindowsApps\\" >nul
     if !ERRORLEVEL! neq 0 (
         "!CAND!" -c "import sys" >nul 2>&1
         if !ERRORLEVEL! == 0 (
-            for %%I in ("!CAND!") do set "PATH=%%~dpI;!PATH!"
             set "PYTHON_EXE=!CAND!"
             set "USE_PY_LAUNCHER=0"
             set "PYTHON_OK=1"
@@ -736,15 +842,19 @@ exit /b 0
 if "%USE_PY_LAUNCHER%"=="1" (
     py -3 %*
 ) else (
-    python %*
+    "!PYTHON_EXE!" %*
 )
 exit /b !ERRORLEVEL!
 
 :upgrade_pip_package
 set "PKG=%~1"
 if "%PKG%"=="" exit /b 0
+if "!PKG:~0,1!"=="-" exit /b 0
+echo(!PKG!| findstr /r "^[A-Za-z0-9][A-Za-z0-9._-]*$" >nul 2>&1
+if !ERRORLEVEL! neq 0 exit /b 0
 call :log "!I18N_maintain_pip_upgrading!"
 call :pip_cmd -m pip install --upgrade "%PKG%" >> "%LOG_FILE%" 2>&1
+if !ERRORLEVEL! neq 0 call :log "!I18N_maintain_pip_pkg_warn!"
 exit /b 0
 
 :: ---------------------------------------------------------------------------
@@ -818,7 +928,7 @@ if "!USE_PY_LAUNCHER!"=="1" (
         goto :report_python_health_done
     )
 ) else (
-    for /f "delims=" %%o in ('python --version 2^>nul') do (
+    for /f "delims=" %%o in ('"!PYTHON_EXE!" --version 2^>nul') do (
         call :log "  python: %%o"
         goto :report_python_health_done
     )
@@ -838,7 +948,7 @@ if "!USE_PY_LAUNCHER!"=="1" (
         exit /b 0
     )
 ) else (
-    for /f "delims=" %%o in ('python -m pip --version 2^>nul') do (
+    for /f "delims=" %%o in ('"!PYTHON_EXE!" -m pip --version 2^>nul') do (
         call :log "  pip: %%o"
         exit /b 0
     )
@@ -862,13 +972,31 @@ call :log "!I18N_maintain_summary_winget!"
 exit /b 0
 
 :: ---------------------------------------------------------------------------
+:print_i18n
+set "MSG="
+for /f delims^=^ eol^= %%M in ("!%~1!") do set "MSG=%%M"
+echo(!MSG!
+exit /b 0
+
+:log_i18n
+set "MSG="
+for /f delims^=^ eol^= %%M in ("!%~1!") do set "MSG=%%M"
+if not defined MSG (
+    echo.
+    if defined LOG_FILE echo.>> "%LOG_FILE%"
+) else (
+    echo(!MSG!
+    if defined LOG_FILE echo(!MSG!>> "%LOG_FILE%"
+)
+exit /b 0
+
 :log
 set "MSG=%~1"
 if not defined MSG (
     echo.
-    echo.>> "%LOG_FILE%"
+    if defined LOG_FILE echo.>> "%LOG_FILE%"
 ) else (
-    echo !MSG!
-    echo !MSG!>> "%LOG_FILE%"
+    echo(!MSG!
+    if defined LOG_FILE echo(!MSG!>> "%LOG_FILE%"
 )
 exit /b 0

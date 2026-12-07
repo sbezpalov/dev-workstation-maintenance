@@ -35,6 +35,7 @@ for /f "usebackq tokens=1-5 delims=|" %%a in ("%OPTIONAL_CLI_FILE%") do (
 )
 
 call :log "!I18N_optional_cli_summary!"
+if !CLI_FAIL! gtr 0 exit /b 1
 exit /b 0
 
 :process_cli
@@ -94,7 +95,7 @@ if not defined MSG (
     echo.
     if defined LOG_FILE echo.>> "!LOG_FILE!"
 ) else (
-    echo !MSG!
-    if defined LOG_FILE echo !MSG!>> "!LOG_FILE!"
+    echo(!MSG!
+    if defined LOG_FILE echo(!MSG!>> "!LOG_FILE!"
 )
 exit /b 0

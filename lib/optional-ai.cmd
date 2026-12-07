@@ -7,9 +7,12 @@ if /i not "%~1"=="install" exit /b 1
 
 call :log "!I18N_openclaw_optional_block!"
 
+set "AI_FAIL=0"
+
 if "!INSTALL_OPENCLAW!"=="1" call :install_openclaw
 if "!INSTALL_OPENROUTER!"=="1" call :install_openrouter
 
+if !AI_FAIL! gtr 0 exit /b 1
 exit /b 0
 
 :: ---------------------------------------------------------------------------
@@ -42,9 +45,9 @@ if "!DRY_RUN!"=="1" (
 )
 
 if "!OPENCLAW_ONBOARD!"=="1" (
-    powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://openclaw.ai/install.ps1 | iex" >> "!LOG_FILE!" 2>&1
+    powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference = 'Stop'; [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12; $script = Invoke-RestMethod -UseBasicParsing 'https://openclaw.ai/install.ps1'; if ([string]::IsNullOrWhiteSpace($script)) { throw 'Empty installer response' }; & ([scriptblock]::Create($script)); if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { exit $LASTEXITCODE }" >> "!LOG_FILE!" 2>&1
 ) else (
-    powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Invoke-RestMethod -UseBasicParsing 'https://openclaw.ai/install.ps1'))) -NoOnboard" >> "!LOG_FILE!" 2>&1
+    powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference = 'Stop'; [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12; $script = Invoke-RestMethod -UseBasicParsing 'https://openclaw.ai/install.ps1'; if ([string]::IsNullOrWhiteSpace($script)) { throw 'Empty installer response' }; & ([scriptblock]::Create($script)) -NoOnboard; if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { exit $LASTEXITCODE }" >> "!LOG_FILE!" 2>&1
 )
 
 if !ERRORLEVEL! neq 0 (
@@ -75,6 +78,7 @@ if "!DRY_RUN!"=="1" (
 call npm.cmd install -g openclaw@latest >> "!LOG_FILE!" 2>&1
 if !ERRORLEVEL! neq 0 (
     call :log "!I18N_openclaw_warn_npm_fail!"
+    set /a AI_FAIL+=1
     exit /b 0
 )
 
@@ -83,7 +87,7 @@ call :verify_openclaw
 
 if "!OPENCLAW_ONBOARD!"=="1" (
     call :log "!I18N_openclaw_onboard_start!"
-    openclaw onboard --install-daemon
+    call openclaw onboard --install-daemon
 )
 exit /b 0
 
@@ -117,15 +121,21 @@ if "!DRY_RUN!"=="1" (
     exit /b 0
 )
 
+set "ENV_SAVE_FAIL=0"
 set "TMP_VAL=!OPENROUTER_API_KEY!"
-call :set_user_env "OPENROUTER_API_KEY" "TMP_VAL"
+call :set_user_env "OPENROUTER_API_KEY" "TMP_VAL" || set /a ENV_SAVE_FAIL+=1
 set "TMP_VAL=https://openrouter.ai/api"
-call :set_user_env "ANTHROPIC_BASE_URL" "TMP_VAL"
+call :set_user_env "ANTHROPIC_BASE_URL" "TMP_VAL" || set /a ENV_SAVE_FAIL+=1
 set "TMP_VAL=!OPENROUTER_API_KEY!"
-call :set_user_env "ANTHROPIC_AUTH_TOKEN" "TMP_VAL"
+call :set_user_env "ANTHROPIC_AUTH_TOKEN" "TMP_VAL" || set /a ENV_SAVE_FAIL+=1
 set "TMP_VAL="
-call :set_user_env "ANTHROPIC_API_KEY" "TMP_VAL"
-call :log "!I18N_openrouter_ok_env_saved!"
+call :set_user_env "ANTHROPIC_API_KEY" "TMP_VAL" || set /a ENV_SAVE_FAIL+=1
+if !ENV_SAVE_FAIL! == 0 (
+    call :log "!I18N_openrouter_ok_env_saved!"
+) else (
+    call :log "!I18N_openrouter_warn_env_failed!"
+    set /a AI_FAIL+=1
+)
 
 set "OPENROUTER_API_KEY=!OPENROUTER_API_KEY!"
 set "ANTHROPIC_BASE_URL=https://openrouter.ai/api"
@@ -139,10 +149,17 @@ if !ERRORLEVEL! neq 0 (
 )
 
 if not defined OPENROUTER_CLI_PACKAGE set "OPENROUTER_CLI_PACKAGE=@openrouter/cli"
+call :validate_npm_package_name OPENROUTER_CLI_PACKAGE
+if !ERRORLEVEL! neq 0 (
+    call :log "!I18N_openrouter_warn_pkg_invalid!"
+    set /a AI_FAIL+=1
+    exit /b 0
+)
 call :log "!I18N_openrouter_installing_cli!"
-call npm.cmd install -g !OPENROUTER_CLI_PACKAGE! >> "!LOG_FILE!" 2>&1
+call npm.cmd install -g "!OPENROUTER_CLI_PACKAGE!" >> "!LOG_FILE!" 2>&1
 if !ERRORLEVEL! neq 0 (
     call :log "!I18N_openrouter_warn_cli_failed!"
+    set /a AI_FAIL+=1
 ) else (
     call :log "!I18N_openrouter_ok_cli_installed!"
     where openrouter >nul 2>&1
@@ -152,19 +169,59 @@ if !ERRORLEVEL! neq 0 (
 )
 exit /b 0
 
+:validate_npm_package_name
+set "NPM_PKG_VAR=%~1"
+where powershell >nul 2>&1
+if !ERRORLEVEL! == 0 (
+    powershell -NoProfile -Command "$v = [Environment]::GetEnvironmentVariable($env:NPM_PKG_VAR); if ($v -match '^(@[a-zA-Z0-9._-]+/)?[a-zA-Z0-9._-]+(@[a-zA-Z0-9._-]+)?$') { exit 0 } else { exit 1 }" >nul 2>&1
+    exit /b !ERRORLEVEL!
+)
+exit /b 0
+
 :: ---------------------------------------------------------------------------
 :load_secret
 set "SECRET_NAME=%~1"
 set "SECRETS_FILE=%SCRIPT_DIR%config\secrets.env"
 if not exist "!SECRETS_FILE!" exit /b 0
 
-for /f "usebackq eol=# tokens=1,* delims==" %%a in ("!SECRETS_FILE!") do (
-    if /i "%%a"=="!SECRET_NAME!" (
-        set "VAL=%%b"
-        if defined VAL set "VAL=!VAL:"=!"
-        set "!SECRET_NAME!=!VAL!"
-    )
+setlocal DisableDelayedExpansion
+set "FOUND_VAL="
+for /f "usebackq eol=# tokens=1,* delims==" %%a in ("%SECRETS_FILE%") do (
+    set "RAW_K=%%a"
+    set "RAW_V=%%b"
+    call :match_secret_line
 )
+if not defined FOUND_VAL (
+    endlocal
+    exit /b 0
+)
+set "SAFE_VAL=%FOUND_VAL:^=^^%"
+set "SAFE_VAL=%SAFE_VAL:!=^!%"
+for /f delims^=^ eol^= %%S in ("%SAFE_VAL%") do (
+    endlocal
+    set "%SECRET_NAME%=%%S"
+)
+exit /b 0
+
+:match_secret_line
+set "TRIM_K="
+for /f "tokens=1" %%T in ("%RAW_K%") do set "TRIM_K=%%T"
+if /i not "%TRIM_K%"=="%SECRET_NAME%" exit /b 0
+if not defined RAW_V exit /b 0
+:trim_secret_v_lead
+if "%RAW_V:~0,1%"==" " (
+    set "RAW_V=%RAW_V:~1%"
+    goto :trim_secret_v_lead
+)
+if "%RAW_V:~0,1%"=="	" (
+    set "RAW_V=%RAW_V:~1%"
+    goto :trim_secret_v_lead
+)
+if not defined RAW_V exit /b 0
+for /f "delims=" %%Q in ("%RAW_V%") do set "RAW_V=%%~Q"
+if not defined RAW_V exit /b 0
+if "%RAW_V:~0,1%"=="'" if "%RAW_V:~-1%"=="'" set "RAW_V=%RAW_V:~1,-1%"
+set "FOUND_VAL=%RAW_V%"
 exit /b 0
 
 :: ---------------------------------------------------------------------------
