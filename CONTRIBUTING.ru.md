@@ -21,7 +21,8 @@ copy config\secrets.env.example config\secrets.env
 - Windows 11 (или Windows 10 с App Installer / `winget`)
 - Не коммитьте `config/secrets.env` и содержимое `logs/`
 - Для тестов предпочитайте `--dry-run` / `-DryRun`
-- Перед отправкой изменений запустите `pwsh -NoProfile -File .\tests\validate.ps1`
+- Перед отправкой изменений запустите проверки в Windows PowerShell 5.1 и PowerShell 7:
+  `powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\validate.ps1` и `pwsh -NoProfile -File .\tests\validate.ps1`
 
 ## Как помочь
 
@@ -48,6 +49,7 @@ copy config\secrets.env.example config\secrets.env
 ## Правила кода
 
 - Стиль репозитория: читаемый `cmd` / PowerShell, понятные логи
+- Следуйте `.editorconfig` и `.gitattributes`: сохраняйте CRLF для `.cmd` / `.ps1`, LF для YAML и UTF-8 BOM для любых `.ps1`-файлов с не-ASCII текстом (совместимость с Windows PowerShell 5.1)
 - Пользовательские строки — через i18n (`lib/i18n-data.ps1`) для `ru` и `en`
 - Опциональные WinGet AI-приложения добавляются в `config/optional-apps.list`, а официальные npm CLI без проверенного WinGet-пакета — в `config/optional-cli.list`. Значения по умолчанию добавляются в `config/optional.ini`; отдельный CLI-флаг нужен только там, где он улучшает удобство.
 - Не логируйте секреты. Редирект команд, печатающих ключи, в `logs/` — баг

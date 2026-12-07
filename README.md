@@ -130,11 +130,11 @@ clean_disk.cmd [options]
 
 | Parameter | Description |
 |-----------|-------------|
-| `-DryRun` | Show plan without deleting |
-| `-Tier safe\|developer\|aggressive` | Cleanup tier (overrides `config\cleanup.ini`) |
-| `-Language en\|ru\|auto` | UI language |
-| `--language en\|ru\|auto` | Same (for the CMD launcher) |
+| `-DryRun` / `--dry-run` | Show plan without deleting |
+| `-Tier` / `--tier safe\|developer\|aggressive` | Cleanup tier (overrides `config\cleanup.ini`) |
+| `-Language` / `--language en\|ru\|auto` | UI language |
 | `--pause` | Keep the CMD window open after cleanup finishes |
+| `--help` / `-h` / `/?` | Show help without running cleanup |
 
 Cleanup tiers:
 
@@ -349,13 +349,29 @@ OPENROUTER_API_KEY=sk-or-v1-your-key-here
 
 ## Scheduled run (monthly)
 
-Run **as Administrator** once:
+Preview without Administrator rights:
+
+```cmd
+register-scheduled-task.cmd --dry-run
+```
+
+Run **as Administrator** once to register:
 
 ```cmd
 register-scheduled-task.cmd
 ```
 
+Options: `--dry-run`, `--language en|ru|auto`, `--help`.
+
 Task `DevWorkstationMaintenance` runs on the 1st of each month at 09:00.
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | Completed without fatal or package errors |
+| `1` | Prerequisite missing, localization failure, elevation cancelled, or one or more maintenance operations failed |
+| `2` | Invalid CLI argument, option value, or configuration parameter |
 
 ## Project layout
 
@@ -368,9 +384,12 @@ dev-workstation-maintenance/
 ├── CONTRIBUTING.md / .ru.md       # Contribution guide
 ├── README.md                      # English (default)
 ├── README.ru.md                   # Russian
+├── .editorconfig                  # Editor encoding and indentation rules
+├── .gitattributes                 # Line-ending rules (CRLF for CMD/PS1, LF for YAML)
 ├── .github/
 │   ├── PULL_REQUEST_TEMPLATE.md
-│   └── ISSUE_TEMPLATE/            # bug / feature + config
+│   ├── ISSUE_TEMPLATE/            # bug / feature + config
+│   └── workflows/validate.yml     # CI on Windows (PS 5.1 & 7), Linux, and macOS
 ├── maintain-dev-workstation.cmd   # Main maintenance script
 ├── clean_disk.cmd                 # Disk cleanup launcher
 ├── clean_disk.ps1                 # Cleanup orchestrator (PowerShell)
@@ -390,12 +409,15 @@ dev-workstation-maintenance/
 │   ├── i18n-data.ps1              # ru / en strings
 │   ├── i18n-export.ps1            # Export I18N_* for CMD (+ apply script)
 │   ├── i18n.cmd                   # CMD localization loader
-│   ├── optional-apps.cmd          # Cursor, Antigravity, Claude, ChatGPT, Codex CLI, Perplexity
+│   ├── optional-apps.cmd          # Optional AI desktop / IDE apps (winget)
+│   ├── optional-cli.cmd           # Official npm-distributed AI CLIs
 │   ├── optional-ai.cmd            # OpenClaw / OpenRouter
 │   ├── cleanup-common.ps1         # Shared cleanup helpers
 │   ├── cleanup-user.ps1           # Per-user profile cleanup
 │   ├── cleanup-system.ps1         # cleanmgr, Recycle Bin, system paths
 │   └── cleanup-i18n.ps1           # Compatibility wrapper → i18n.ps1
+├── tests/
+│   └── validate.ps1               # Syntax, encoding, schema, i18n, cleanup, and CLI checks
 └── logs/                          # Logs (gitignored: /logs/)
 ```
 
@@ -419,7 +441,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\validate.ps1
 pwsh -NoProfile -File .\tests\validate.ps1
 ```
 
-The validation checks PowerShell syntax, localization parity, config schemas, duplicate package IDs, cleanup path constraints, version consistency, and CMD help output. GitHub Actions runs the same checks on Windows.
+The validation checks PowerShell syntax, UTF-8 BOM encoding for non-ASCII PowerShell files, CMD CRLF line endings, localization key and placeholder parity, config schemas and shell-safety constraints, duplicate package IDs, cleanup unit behavior (including reparse-point safety), version consistency, full CMD i18n round-trips, and CLI integration/security checks. GitHub Actions runs these checks on Windows (PowerShell 5.1 and 7) and portable checks on Linux and macOS.
 
 ## Security
 

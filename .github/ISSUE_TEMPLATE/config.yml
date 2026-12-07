@@ -4,8 +4,8 @@ contact_links:
     url: https://github.com/sbezpalov/dev-workstation-maintenance/security/advisories/new
     about: Report vulnerabilities privately (do not use public issues).
   - name: Documentation (English, default)
-    url: https://github.com/sbezpalov/dev-workstation-maintenance/blob/main/README.md
+    url: https://github.com/sbezpalov/dev-workstation-maintenance/blob/HEAD/README.md
     about: Usage and configuration guide.
   - name: Documentation (Russian)
-    url: https://github.com/sbezpalov/dev-workstation-maintenance/blob/main/README.ru.md
+    url: https://github.com/sbezpalov/dev-workstation-maintenance/blob/HEAD/README.ru.md
     about: Руководство по использованию и конфигурации.

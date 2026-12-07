@@ -7,6 +7,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `.editorconfig` and expanded `.gitattributes` for consistent line endings and encodings across platforms
+- `--dry-run`, `--language`, and `--help` / `-h` / `/?` support for `register-scheduled-task.cmd`
+- Comprehensive validation coverage in `tests/validate.ps1`: UTF-8 BOM check for non-ASCII PowerShell scripts, localization placeholder parity, config shell-safety validation, cleanup unit tests, full CMD i18n round-trip checks, and CLI security/integration tests
+- Documented script exit codes (`0`, `1`, `2`) in `README.md` and `README.ru.md`
+
+### Changed
+
+- PATH refresh in `maintain-dev-workstation.cmd` now deduplicates entries and expands environment variables safely without `call set` re-parsing or 8191-character overflow
+- `winget` up-to-date and already-installed exit codes (`-1978335189`, `-1978335135`) are recognized as clean successes without spurious scope-fallback retries
+- Python/pip maintenance checks pip module availability, invokes the resolved Python executable directly, and parses outdated packages via `--format=freeze` with safe package-name filtering
+- Optional desktop app health checks run `winget list` once per app with `--accept-source-agreements`
+- Maintenance returns exit code `1` when package or optional service operations fail while still running health checks and summary output
+- `clean_disk.ps1` UAC elevation preserves the active PowerShell host (`pwsh` vs `powershell.exe`), quotes script paths with spaces, and propagates the elevated exit code
+- GitHub Actions workflow now configures `concurrency` cancellation for superseded runs
+
+### Fixed
+
+- `--openclaw-npm` CLI flag is no longer overwritten by `OPENCLAW_INSTALL_METHOD` in `config/optional.ini`
+- CMD i18n export no longer doubles `"` quotes or breaks on messages containing quotes and pipes (`openclaw.dry_full`, `register.created`, `register.run_manual`)
+- `!TASK_NAME!` in `register-scheduled-task.cmd` and `!RC!` in `install-openclaw.cmd` now expand properly instead of printing literal placeholders
+- `lib/optional-ai.cmd` now uses `call openclaw onboard --install-daemon`, checks all `reg add` results before reporting success, and preserves `!` / `^` characters in API keys loaded from CLI or `config/secrets.env`
+- `lib/optional-apps.cmd` now prints its summary when optional installs fail even if `APPS_OK=0`
+- `maintain-dev-workstation.cmd` initializes all optional `INSTALL_*` flags cleanly (preventing ambient environment leakage), defers creating `logs/` until after `--help` and argument validation, and avoids same-second log filename collisions
+- `clean_disk.ps1` strictly validates `cleanup.ini` tiers, booleans, inline `#` comments, and `CLEANMGR_SAGESET` bounds (`0..65535`), and formats the `cleanmgr /sageset` hint with the configured value
+- Non-elevated `clean_disk.ps1 -DryRun` runs no longer emit terminating `Get-CimInstance` errors when WMI/CIM access is restricted
+- `Test-PathHasReparsePoint` no longer strips the trailing backslash from drive roots (`C:\` -> `C:`), and `Get-UserProfilePaths` checks root boundaries with `Test-PathWithinRoot`
+- Cross-platform path joining in `tests/validate.ps1`, `lib/i18n-export.ps1`, `lib/cleanup-common.ps1`, and `clean_disk.ps1` now uses portable separators
+
+### Security
+
+- Validated `--language` and CLI arguments before invoking `lib/i18n.cmd` across all CMD entrypoints, and enforced an allowlist + generated-file path verification inside `lib/i18n.cmd` to prevent command injection
+- Replaced shallow `Remove-Item -Recurse` in `Clear-FolderSafely` with safe iterative bottom-up deletion that checks `ReparsePoint` at every directory depth and removes files with `-LiteralPath`
+- Hardened loose-file deletion in `lib/cleanup-user.ps1` with `ReparsePoint` checks, `-LiteralPath`, and freed-byte accounting
+- Replaced arbitrary argument passthrough in `clean_disk.cmd` with explicit option parsing and validation
+- Validated and quoted `OPENROUTER_CLI_PACKAGE` before `npm install` and enforced TLS 1.2+ / `$ErrorActionPreference = 'Stop'` for the optional OpenClaw installer
+- Updated `SECURITY.md` and `SECURITY.ru.md` supported versions (`1.2.x`) and threat guidance
+
 ## [1.2.0] - 2026-11-13
 
 ### Added

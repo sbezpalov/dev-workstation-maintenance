@@ -18,8 +18,8 @@ body:
     id: version
     attributes:
       label: Project version
-      description: Contents of the VERSION file (e.g. 1.0.0)
-      placeholder: "1.0.0"
+      description: Contents of the VERSION file (e.g. 1.2.0)
+      placeholder: "1.2.0"
     validations:
       required: true
   - type: input

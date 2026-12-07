@@ -21,7 +21,8 @@ copy config\secrets.env.example config\secrets.env
 - Windows 11 (or Windows 10 with App Installer / `winget`)
 - Do not commit `config/secrets.env` or anything under `logs/`
 - Prefer `--dry-run` / `-DryRun` while testing
-- Run `pwsh -NoProfile -File .\tests\validate.ps1` before submitting changes
+- Run validation with both Windows PowerShell 5.1 and PowerShell 7 before submitting changes:
+  `powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\validate.ps1` and `pwsh -NoProfile -File .\tests\validate.ps1`
 
 ## How to contribute
 
@@ -48,6 +49,7 @@ Describe the problem, the proposed flag/config change, and whether it fits the e
 ## Coding guidelines
 
 - Match existing style: readable `cmd` / PowerShell, clear log messages, no clever one-liners
+- Follow `.editorconfig` and `.gitattributes`: keep CRLF on `.cmd` / `.ps1` files, LF on YAML files, and preserve a UTF-8 BOM on any `.ps1` file containing non-ASCII characters (for Windows PowerShell 5.1 compatibility)
 - User-facing strings go through i18n (`lib/i18n-data.ps1`) for both `ru` and `en`
 - Optional WinGet AI apps belong in `config/optional-apps.list`; official npm CLIs without a verified WinGet package belong in `config/optional-cli.list`. Add their defaults to `config/optional.ini` and expose a CLI flag only when it improves usability.
 - Never log secret values (API keys, tokens). Redirecting commands that echo secrets into `logs/` is a bug

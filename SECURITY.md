@@ -6,7 +6,8 @@
 
 | Version | Supported |
 |---------|-----------|
-| 1.0.x   | Yes       |
+| 1.2.x   | Yes       |
+| < 1.2   | No        |
 
 ## Reporting a vulnerability
 
@@ -46,7 +47,12 @@ This repository is a **local Windows maintenance toolkit** (`cmd` / PowerShell /
 
 - Prefer reviewing `--dry-run` / `-DryRun` output before applying changes
 - Run machine-scoped `winget` and full-profile disk cleanup only when you intend to elevate (UAC)
-- Scheduled task registration (`register-scheduled-task.cmd`) should be done consciously as Administrator
+- Scheduled task registration (`register-scheduled-task.cmd`) should be done consciously as Administrator (use `--dry-run` first to preview)
+
+### Remote scripts and cleanup safety
+
+- Optional OpenClaw installation (`install-openclaw.cmd` or `--with-openclaw`) fetches `https://openclaw.ai/install.ps1` over HTTPS (TLS 1.2+ enforced). Prefer `--openclaw-npm` if you want to avoid executing a remote script directly
+- Disk cleanup constrains every target to its user profile or `%SystemRoot%`, skips reparse points (symlinks and junctions) at every directory level, and removes loose files using literal paths
 
 ## Out of scope
 

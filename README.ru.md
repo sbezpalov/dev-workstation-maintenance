@@ -130,11 +130,11 @@ clean_disk.cmd [options]
 
 | Параметр | Описание |
 |----------|----------|
-| `-DryRun` | Показать план без удаления |
-| `-Tier safe\|developer\|aggressive` | Уровень очистки (переопределяет `config\cleanup.ini`) |
-| `-Language en\|ru\|auto` | Язык интерфейса |
-| `--language en\|ru\|auto` | То же (для CMD-лаунчера) |
+| `-DryRun` / `--dry-run` | Показать план без удаления |
+| `-Tier` / `--tier safe\|developer\|aggressive` | Уровень очистки (переопределяет `config\cleanup.ini`) |
+| `-Language` / `--language en\|ru\|auto` | Язык интерфейса |
 | `--pause` | Оставить окно CMD открытым после завершения очистки |
+| `--help` / `-h` / `/?` | Показать справку без запуска очистки |
 
 Уровни очистки:
 
@@ -349,13 +349,29 @@ OPENROUTER_API_KEY=sk-or-v1-your-key-here
 
 ## Автозапуск (ежемесячно)
 
-Запустите **от имени администратора** один раз:
+Предпросмотр без прав администратора:
+
+```cmd
+register-scheduled-task.cmd --dry-run
+```
+
+Запустите **от имени администратора** один раз для регистрации:
 
 ```cmd
 register-scheduled-task.cmd
 ```
 
+Опции: `--dry-run`, `--language en|ru|auto`, `--help`.
+
 Задача `DevWorkstationMaintenance` выполняется 1-го числа каждого месяца в 09:00.
+
+## Коды завершения
+
+| Код | Значение |
+|-----|----------|
+| `0` | Завершено без критических ошибок и сбоев пакетов |
+| `1` | Не выполнены предварительные условия, ошибка локализации, отмена UAC или сбой одной из операций обслуживания |
+| `2` | Недопустимый аргумент CLI, значение опции или параметр конфигурации |
 
 ## Структура проекта
 
@@ -368,9 +384,12 @@ dev-workstation-maintenance/
 ├── CONTRIBUTING.md / .ru.md       # Как участвовать в проекте
 ├── README.md                      # English (по умолчанию)
 ├── README.ru.md                   # Русский
+├── .editorconfig                  # Правила кодировки и отступов для редакторов
+├── .gitattributes                 # Правила переносов строк (CRLF для CMD/PS1, LF для YAML)
 ├── .github/
 │   ├── PULL_REQUEST_TEMPLATE.md
-│   └── ISSUE_TEMPLATE/            # bug / feature + config
+│   ├── ISSUE_TEMPLATE/            # bug / feature + config
+│   └── workflows/validate.yml     # CI на Windows (PS 5.1 и 7), Linux и macOS
 ├── maintain-dev-workstation.cmd   # Главный скрипт обслуживания
 ├── clean_disk.cmd                 # Лаунчер очистки диска
 ├── clean_disk.ps1                 # Оркестратор очистки (PowerShell)
@@ -390,12 +409,15 @@ dev-workstation-maintenance/
 │   ├── i18n-data.ps1              # Строки ru / en
 │   ├── i18n-export.ps1            # Экспорт I18N_* для CMD (+ apply-скрипт)
 │   ├── i18n.cmd                   # Загрузчик локализации для CMD
-│   ├── optional-apps.cmd          # Cursor, Antigravity, Claude, ChatGPT, Codex CLI, Perplexity
+│   ├── optional-apps.cmd          # Опциональные AI desktop / IDE приложения (winget)
+│   ├── optional-cli.cmd           # Официальные AI CLI из npm
 │   ├── optional-ai.cmd            # OpenClaw / OpenRouter
 │   ├── cleanup-common.ps1         # Общие функции очистки
 │   ├── cleanup-user.ps1           # Очистка профилей пользователей
 │   ├── cleanup-system.ps1         # cleanmgr, корзина, системные пути
 │   └── cleanup-i18n.ps1           # Обёртка совместимости → i18n.ps1
+├── tests/
+│   └── validate.ps1               # Проверки синтаксиса, кодировки, схем, i18n, очистки и CLI
 └── logs/                          # Журналы (игнорируется git: /logs/)
 ```
 
@@ -419,7 +441,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\validate.ps1
 pwsh -NoProfile -File .\tests\validate.ps1
 ```
 
-Проверяются синтаксис PowerShell, паритет локализации, схемы конфигурации, дубликаты package ID, ограничения путей очистки, согласованность версии и справка CMD. GitHub Actions выполняет те же проверки на Windows.
+Проверяются синтаксис PowerShell, наличие UTF-8 BOM в `.ps1`-файлах с не-ASCII символами, переносы строк CRLF в `.cmd`, паритет ключей и плейсхолдеров локализации, схемы конфигурации и ограничения безопасности, дубликаты package ID, unit-проверки очистки диска (включая защиту от reparse points), согласованность версии, полный round-trip i18n в CMD и интеграционные/security-проверки CLI. GitHub Actions запускает проверки на Windows (PowerShell 5.1 и 7), а переносимые проверки — на Linux и macOS.
 
 ## Безопасность
 
