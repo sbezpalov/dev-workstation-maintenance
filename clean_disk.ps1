@@ -16,10 +16,10 @@ $ErrorActionPreference = 'Continue'
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $LogDir = Join-Path -Path $ScriptDir -ChildPath 'logs'
 
-. (Join-Path -Path $ScriptDir -ChildPath 'lib\i18n.ps1')
+. (Join-Path -Path $ScriptDir -ChildPath 'lib/i18n.ps1')
 
-$projectIni = Join-Path -Path $ScriptDir -ChildPath 'config\project.ini'
-$cleanupIni = Join-Path -Path $ScriptDir -ChildPath 'config\cleanup.ini'
+$projectIni = Join-Path -Path $ScriptDir -ChildPath 'config/project.ini'
+$cleanupIni = Join-Path -Path $ScriptDir -ChildPath 'config/cleanup.ini'
 $langPreference = if ($Language) { $Language } else { Get-ProjectLanguagePreference -ProjectIni $projectIni -FallbackIni $cleanupIni }
 Initialize-ProjectLanguage -Override $langPreference
 $script:CleanupLang = $ProjectLang
@@ -32,39 +32,53 @@ function Test-IsAdministrator {
 }
 
 function Import-CleanupConfig {
+    param([string]$IniPath = $cleanupIni)
+
     $settings = @{
-        CLEANUP_TIER        = 'developer'
-        LANGUAGE            = 'auto'
-        RUN_CLEANMGR        = $true
-        CLEANMGR_SAGESET    = 65535
-        CLEAR_RECYCLE_BIN   = $true
-        CLEAR_LOOSE_FILES   = $true
+        CLEANUP_TIER      = 'developer'
+        LANGUAGE          = 'auto'
+        RUN_CLEANMGR      = '1'
+        CLEANMGR_SAGESET  = '65535'
+        CLEAR_RECYCLE_BIN = '1'
+        CLEAR_LOOSE_FILES = '1'
     }
 
-    if (Test-Path -LiteralPath $cleanupIni) {
-        Get-Content -LiteralPath $cleanupIni -Encoding UTF8 | ForEach-Object {
+    if (Test-Path -LiteralPath $IniPath) {
+        Get-Content -LiteralPath $IniPath -Encoding UTF8 | ForEach-Object {
             $line = $_.Trim()
             if (-not $line -or $line.StartsWith('#')) { return }
             $parts = $line -split '=', 2
             if ($parts.Count -lt 2) { return }
-            $settings[$parts[0].Trim()] = $parts[1].Trim()
+            $value = ($parts[1] -split '#', 2)[0].Trim()
+            $settings[$parts[0].Trim()] = $value
         }
     }
 
     if ($Tier) {
         $script:CleanupTier = $Tier.ToLowerInvariant()
     } else {
-        $script:CleanupTier = ($settings['CLEANUP_TIER']).ToString().ToLowerInvariant()
+        $rawTier = ($settings['CLEANUP_TIER']).ToString().Trim().ToLowerInvariant()
+        if ($rawTier -in @('safe', 'developer', 'aggressive')) {
+            $script:CleanupTier = $rawTier
+        } else {
+            Write-CleanupLog (L 'config.invalid_tier' $settings['CLEANUP_TIER'])
+            $script:CleanupTier = 'developer'
+        }
     }
 
-    if ($CleanupTier -notin @('safe', 'developer', 'aggressive')) {
-        $script:CleanupTier = 'developer'
+    $script:RunCleanmgr = ConvertTo-CleanupBoolean -Value $settings['RUN_CLEANMGR'] -Default $true
+
+    $parsedSageset = 0
+    $rawSageset = ($settings['CLEANMGR_SAGESET']).ToString().Trim()
+    if ([int]::TryParse($rawSageset, [ref]$parsedSageset) -and $parsedSageset -ge 0 -and $parsedSageset -le 65535) {
+        $script:CleanmgrSageset = $parsedSageset
+    } else {
+        Write-CleanupLog (L 'config.invalid_sageset' $rawSageset)
+        $script:CleanmgrSageset = 65535
     }
 
-    $script:RunCleanmgr = ($settings['RUN_CLEANMGR'] -eq '1')
-    $script:CleanmgrSageset = [int]$settings['CLEANMGR_SAGESET']
-    $script:ClearRecycleBin = ($settings['CLEAR_RECYCLE_BIN'] -eq '1')
-    $script:ClearLooseFiles = ($settings['CLEAR_LOOSE_FILES'] -eq '1')
+    $script:ClearRecycleBin = ConvertTo-CleanupBoolean -Value $settings['CLEAR_RECYCLE_BIN'] -Default $true
+    $script:ClearLooseFiles = ConvertTo-CleanupBoolean -Value $settings['CLEAR_LOOSE_FILES'] -Default $true
 }
 
 function Write-CleanupSummary {
@@ -108,16 +122,23 @@ if (-not (Test-IsAdministrator) -and $DryRun) {
     Write-Host (L 'uac.need_admin') -ForegroundColor Yellow
     Write-Host (L 'uac.prompt') -ForegroundColor Yellow
 
+    $hostExe = try { (Get-Process -Id $PID -ErrorAction Stop).Path } catch { 'powershell.exe' }
+    if (-not $hostExe) { $hostExe = 'powershell.exe' }
+
+    $quotedScript = '"' + ($PSCommandPath -replace '"', '\"') + '"'
     $elevateArgs = @(
         '-NoProfile',
         '-ExecutionPolicy', 'Bypass',
-        '-File', $PSCommandPath
+        '-File', $quotedScript
     )
     if ($Tier) { $elevateArgs += @('-Tier', $Tier) }
     $elevateArgs += @('-Language', $CleanupLang)
 
     try {
-        Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList $elevateArgs -Wait
+        $elevated = Start-Process -FilePath $hostExe -Verb RunAs -ArgumentList $elevateArgs -Wait -PassThru
+        if ($null -ne $elevated -and $null -ne $elevated.ExitCode) {
+            exit $elevated.ExitCode
+        }
     } catch {
         Write-Host (L 'uac.cancelled') -ForegroundColor Red
         exit 1
@@ -130,16 +151,22 @@ if (-not (Test-Path -LiteralPath $LogDir)) {
 }
 
 $timestamp = Get-Date -Format 'yyyyMMdd_HHmmss'
-$script:LogFile = Join-Path -Path $LogDir -ChildPath "clean_disk_$timestamp.log"
+$logCandidate = Join-Path -Path $LogDir -ChildPath "clean_disk_$timestamp.log"
+$logIndex = 1
+while (Test-Path -LiteralPath $logCandidate) {
+    $logCandidate = Join-Path -Path $LogDir -ChildPath ("clean_disk_{0}_{1}.log" -f $timestamp, $logIndex)
+    $logIndex++
+}
+$script:LogFile = $logCandidate
 $script:DryRun = [bool]$DryRun
 $script:CleanupStats = @()
 $script:CleanupFreedBytes = 0
 
+. (Join-Path -Path $ScriptDir -ChildPath 'lib/cleanup-common.ps1')
 Import-CleanupConfig
 
-. (Join-Path -Path $ScriptDir -ChildPath 'lib\cleanup-common.ps1')
-. (Join-Path -Path $ScriptDir -ChildPath 'lib\cleanup-user.ps1')
-. (Join-Path -Path $ScriptDir -ChildPath 'lib\cleanup-system.ps1')
+. (Join-Path -Path $ScriptDir -ChildPath 'lib/cleanup-user.ps1')
+. (Join-Path -Path $ScriptDir -ChildPath 'lib/cleanup-system.ps1')
 
 $initialFree = Get-SystemDriveFreeBytes
 

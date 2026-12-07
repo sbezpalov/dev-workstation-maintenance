@@ -1,4 +1,4 @@
-# System cleanup — paths from cleanup.list + cleanmgr + recycle bin
+﻿# System cleanup — paths from cleanup.list + cleanmgr + recycle bin
 
 function Invoke-SystemPathCleanup {
     $targets = Get-CleanupTargets -Scope 'system'
@@ -41,7 +41,12 @@ function Invoke-WindowsDiskCleanup {
     $spaceBefore = Get-SystemDriveFreeBytes
 
     $processArgs = @("/sagerun:$CleanmgrSageset", "/d", $drive)
-    Start-Process -FilePath $cleanmgr -ArgumentList $processArgs -Wait -NoNewWindow -ErrorAction SilentlyContinue | Out-Null
+    try {
+        Start-Process -FilePath $cleanmgr -ArgumentList $processArgs -Wait -NoNewWindow -ErrorAction Stop | Out-Null
+    } catch {
+        Write-CleanupLog (L 'system.cleanmgr_warn' $_.Exception.Message)
+        return
+    }
 
     $spaceAfter = Get-SystemDriveFreeBytes
     $freed = [math]::Max(0, $spaceAfter - $spaceBefore)
@@ -51,7 +56,7 @@ function Invoke-WindowsDiskCleanup {
         Add-CleanupStat -Category 'system' -Name $cleanmgrName -FreedBytes $freed
     } else {
         Write-CleanupLog (L 'system.cleanmgr_no_change')
-        Write-CleanupLog (L 'system.cleanmgr_setup')
+        Write-CleanupLog (L 'system.cleanmgr_setup' $CleanmgrSageset)
     }
 }
 

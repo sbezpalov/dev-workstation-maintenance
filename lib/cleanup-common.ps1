@@ -63,7 +63,13 @@ function Test-PathHasReparsePoint {
     param([Parameter(Mandatory = $true)][string]$Path)
 
     try {
-        $current = [System.IO.Path]::GetFullPath($Path).TrimEnd('\', '/')
+        $full = [System.IO.Path]::GetFullPath($Path)
+        $root = [System.IO.Path]::GetPathRoot($full)
+        $current = $full
+        if ($root -and $current.Length -gt $root.Length) {
+            $current = $current.TrimEnd('\', '/')
+        }
+
         while ($current) {
             if (Test-Path -LiteralPath $current -ErrorAction SilentlyContinue) {
                 $item = Get-Item -LiteralPath $current -Force -ErrorAction Stop
@@ -72,15 +78,43 @@ function Test-PathHasReparsePoint {
                 }
             }
 
+            if ($root -and [string]::Equals($current, $root, [System.StringComparison]::OrdinalIgnoreCase)) {
+                break
+            }
+
             $parent = [System.IO.Path]::GetDirectoryName($current)
-            if (-not $parent -or $parent -eq $current) { break }
-            $current = $parent.TrimEnd('\', '/')
+            if (-not $parent -or [string]::Equals($parent, $current, [System.StringComparison]::OrdinalIgnoreCase)) {
+                break
+            }
+            $current = $parent
         }
     } catch {
         return $true
     }
 
     return $false
+}
+
+function ConvertTo-CleanupBoolean {
+    param(
+        [object]$Value,
+        [bool]$Default = $false
+    )
+
+    if ($null -eq $Value) { return $Default }
+    if ($Value -is [bool]) { return $Value }
+    $normalized = $Value.ToString().Trim().ToLowerInvariant()
+    switch ($normalized) {
+        '1'     { return $true }
+        'true'  { return $true }
+        'yes'   { return $true }
+        'on'    { return $true }
+        '0'     { return $false }
+        'false' { return $false }
+        'no'    { return $false }
+        'off'   { return $false }
+        default { return $Default }
+    }
 }
 
 function Test-TierIncluded {
@@ -183,6 +217,45 @@ function Resolve-UserCleanupPaths {
     return $resolved
 }
 
+function Remove-DirectoryContentsSafely {
+    param([Parameter(Mandatory = $true)][string]$RootPath)
+
+    $walkStack = New-Object 'System.Collections.Generic.Stack[string]'
+    $dirsToPrune = New-Object 'System.Collections.Generic.Stack[string]'
+    $walkStack.Push($RootPath)
+
+    while ($walkStack.Count -gt 0) {
+        $currentDir = $walkStack.Pop()
+        $entries = @(Get-ChildItem -LiteralPath $currentDir -Force -ErrorAction SilentlyContinue)
+        foreach ($entry in $entries) {
+            if (($entry.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+                Write-CleanupLog (L 'skip.reparse_point' $entry.FullName)
+                continue
+            }
+
+            if ($entry.PSIsContainer) {
+                $walkStack.Push($entry.FullName)
+                $dirsToPrune.Push($entry.FullName)
+            } else {
+                try {
+                    Remove-Item -LiteralPath $entry.FullName -Force -ErrorAction Stop
+                } catch {
+                    # Locked files are skipped without aborting sibling removals
+                }
+            }
+        }
+    }
+
+    while ($dirsToPrune.Count -gt 0) {
+        $dir = $dirsToPrune.Pop()
+        try {
+            [System.IO.Directory]::Delete($dir, $false)
+        } catch {
+            # Non-empty (locked/reparse) directories are left intact
+        }
+    }
+}
+
 function Clear-FolderSafely {
     param(
         [string]$Path,
@@ -208,17 +281,7 @@ function Clear-FolderSafely {
     }
 
     Write-CleanupLog (L 'clean.folder' $Label $Path $sizeLabel)
-    Get-ChildItem -LiteralPath $Path -Force -ErrorAction SilentlyContinue | ForEach-Object {
-        if (($_.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
-            Write-CleanupLog (L 'skip.reparse_point' $_.FullName)
-            return
-        }
-        try {
-            Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction Stop
-        } catch {
-            # Locked files are skipped
-        }
-    }
+    Remove-DirectoryContentsSafely -RootPath $Path
 
     $sizeAfter = Get-FolderSizeBytes -Path $Path
     $freed = [math]::Max(0, $sizeBefore - $sizeAfter)
@@ -231,7 +294,7 @@ function Clear-FolderSafely {
 function Get-CleanupTargets {
     param([string]$Scope)
 
-    $listFile = Join-Path -Path $ScriptDir -ChildPath 'config\cleanup.list'
+    $listFile = Join-Path -Path $ScriptDir -ChildPath 'config/cleanup.list'
     if (-not (Test-Path -LiteralPath $listFile)) {
         throw (L 'error.list_not_found' $listFile)
     }
@@ -283,24 +346,32 @@ function Get-UserProfilePaths {
     }
 
     Get-ChildItem -LiteralPath $usersRoot -Directory -Force -ErrorAction SilentlyContinue |
-        Where-Object { $_.Name -notin $ExcludedUserFolders } |
+        Where-Object {
+            $_.Name -notin $ExcludedUserFolders -and
+            (($_.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -eq 0)
+        } |
         ForEach-Object {
             if (Test-UserProfileDirectory -UserHome $_.FullName) {
                 $profiles[$_.FullName.ToLowerInvariant()] = $_.FullName
             }
         }
 
-    Get-CimInstance -ClassName Win32_UserProfile -ErrorAction SilentlyContinue |
-        Where-Object {
-            -not $_.Special -and
-            $_.LocalPath -and
-            $_.LocalPath.StartsWith($usersRoot, [System.StringComparison]::OrdinalIgnoreCase)
-        } |
-        ForEach-Object {
-            if (Test-Path -LiteralPath $_.LocalPath -ErrorAction SilentlyContinue) {
-                $profiles[$_.LocalPath.ToLowerInvariant()] = $_.LocalPath
+    try {
+        Get-CimInstance -ClassName Win32_UserProfile -ErrorAction Stop |
+            Where-Object {
+                -not $_.Special -and
+                $_.LocalPath -and
+                (Test-PathWithinRoot -Path $_.LocalPath -Root $usersRoot)
+            } |
+            ForEach-Object {
+                if ((Test-Path -LiteralPath $_.LocalPath -ErrorAction SilentlyContinue) -and
+                    -not (Test-PathHasReparsePoint -Path $_.LocalPath)) {
+                    $profiles[$_.LocalPath.ToLowerInvariant()] = $_.LocalPath
+                }
             }
-        }
+    } catch {
+        # Non-elevated or restricted CIM sessions fall back to the C:\Users directory scan
+    }
 
     return $profiles.Values | Sort-Object
 }
