@@ -34,9 +34,9 @@ if !ERRORLEVEL! neq 0 (
 
 if "!DRY_RUN!"=="1" (
     if "!OPENCLAW_ONBOARD!"=="1" (
-        call :log "!I18N_openclaw_dry_full!"
+        call :log_i18n I18N_openclaw_dry_full
     ) else (
-        call :log "!I18N_openclaw_dry_quick!"
+        call :log_i18n I18N_openclaw_dry_quick
     )
     exit /b 0
 )
@@ -184,13 +184,25 @@ if !REG_RC! == 0 (
 exit /b !REG_RC!
 
 :: ---------------------------------------------------------------------------
+:log_i18n
+set "MSG="
+for /f delims^=^ eol^= %%M in ("!%~1!") do set "MSG=%%M"
+if not defined MSG (
+    echo.
+    if defined LOG_FILE echo.>> "!LOG_FILE!"
+) else (
+    echo(!MSG!
+    if defined LOG_FILE echo(!MSG!>> "!LOG_FILE!"
+)
+exit /b 0
+
 :log
 set "MSG=%~1"
 if not defined MSG (
     echo.
     if defined LOG_FILE echo.>> "!LOG_FILE!"
 ) else (
-    echo !MSG!
-    if defined LOG_FILE echo !MSG!>> "!LOG_FILE!"
+    echo(!MSG!
+    if defined LOG_FILE echo(!MSG!>> "!LOG_FILE!"
 )
 exit /b 0

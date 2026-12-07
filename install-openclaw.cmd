@@ -1,5 +1,6 @@
 @echo off
 setlocal EnableExtensions EnableDelayedExpansion
+chcp 65001 >nul 2>&1
 
 set "SCRIPT_DIR=%~dp0"
 set "PROJECT_LANGUAGE="
@@ -46,17 +47,16 @@ if /i "!ARG!"=="-h" (
     shift
     goto :parse_args
 )
-
-set "ARG_ERROR=Unknown option: !ARG!"
-
-:args_done
-
-call "%SCRIPT_DIR%lib\i18n.cmd" init
-if !ERRORLEVEL! neq 0 (
-    echo [error] Failed to initialize localization.
-    exit /b 1
+if /i "!ARG!"=="/?" (
+    set "SHOW_HELP=1"
+    shift
+    goto :parse_args
 )
 
+set "ARG_ERROR=Unknown option: !ARG!"
+goto :args_done
+
+:args_done
 if defined PROJECT_LANGUAGE (
     set "LANGUAGE_VALID=0"
     for %%L in (en ru auto) do if /i "!PROJECT_LANGUAGE!"=="%%L" set "LANGUAGE_VALID=1"
@@ -64,35 +64,47 @@ if defined PROJECT_LANGUAGE (
 )
 
 if defined ARG_ERROR (
-    echo [error] !ARG_ERROR!
+    echo([error] !ARG_ERROR!
     exit /b 2
+)
+
+call "%SCRIPT_DIR%lib\i18n.cmd" init
+if !ERRORLEVEL! neq 0 (
+    echo([error] Failed to initialize localization.
+    exit /b 1
 )
 
 if "!SHOW_HELP!"=="1" (
     echo.
-    echo !I18N_openclaw_usage!
+    call :print_i18n I18N_openclaw_usage
     echo.
     exit /b 0
 )
 
-echo !I18N_openclaw_running!
+call :print_i18n I18N_openclaw_running
 echo.
 
 if defined NO_ONBOARD (
     powershell -NoProfile -ExecutionPolicy Bypass -Command ^
-        "& ([scriptblock]::Create((Invoke-RestMethod -UseBasicParsing 'https://openclaw.ai/install.ps1'))) -NoOnboard"
+        "$ErrorActionPreference = 'Stop'; [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12; $script = Invoke-RestMethod -UseBasicParsing 'https://openclaw.ai/install.ps1'; if ([string]::IsNullOrWhiteSpace($script)) { throw 'Empty installer response' }; & ([scriptblock]::Create($script)) -NoOnboard; if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { exit $LASTEXITCODE }"
 ) else (
     powershell -NoProfile -ExecutionPolicy Bypass -Command ^
-        "irm https://openclaw.ai/install.ps1 | iex"
+        "$ErrorActionPreference = 'Stop'; [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12; $script = Invoke-RestMethod -UseBasicParsing 'https://openclaw.ai/install.ps1'; if ([string]::IsNullOrWhiteSpace($script)) { throw 'Empty installer response' }; & ([scriptblock]::Create($script)); if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { exit $LASTEXITCODE }"
 )
 
 set "RC=!ERRORLEVEL!"
 if !RC! neq 0 (
     echo.
-    echo !I18N_openclaw_failed!
+    call :print_i18n I18N_openclaw_failed
     exit /b !RC!
 )
 
 echo.
-echo !I18N_openclaw_installed_verify!
+call :print_i18n I18N_openclaw_installed_verify
+exit /b 0
+
+:print_i18n
+set "MSG="
+for /f delims^=^ eol^= %%M in ("!%~1!") do set "MSG=%%M"
+echo(!MSG!
 exit /b 0

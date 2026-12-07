@@ -241,6 +241,11 @@
         'optional_cli.not_installed'   = '  !CLI_NAME!: не установлен'
         'optional_cli.failed'          = '  !CLI_NAME!: найден, но не запускается'
 
+        'register.usage'       = 'Использование: register-scheduled-task.cmd [--dry-run] [--language en|ru|auto] [--help]'
+        'register.opt_dry_run' = '  --dry-run                Показать команду schtasks без создания задачи'
+        'register.opt_language'= '  --language en|ru|auto    Язык интерфейса (по умолчанию: en)'
+        'register.opt_help'    = '  --help                   Показать эту справку'
+        'register.dry_run'     = '[dry-run] будет создана задача "!TASK_NAME!" для "!SCRIPT!" (1-го числа в 09:00, RL HIGHEST)'
         'register.need_admin'  = 'Запустите этот скрипт от имени администратора для регистрации задачи в планировщике.'
         'register.failed'      = 'Не удалось создать задачу в планировщике.'
         'register.created'     = 'Задача "!TASK_NAME!" создана — выполняется 1-го числа каждого месяца в 09:00.'
@@ -488,6 +493,11 @@
         'optional_cli.not_installed'   = '  !CLI_NAME!: not installed'
         'optional_cli.failed'          = '  !CLI_NAME!: found but could not run'
 
+        'register.usage'       = 'Usage: register-scheduled-task.cmd [--dry-run] [--language en|ru|auto] [--help]'
+        'register.opt_dry_run' = '  --dry-run                Show the schtasks action without creating the task'
+        'register.opt_language'= '  --language en|ru|auto    UI language (default: en)'
+        'register.opt_help'    = '  --help                   Show this help'
+        'register.dry_run'     = '[dry-run] would create task "!TASK_NAME!" for "!SCRIPT!" (monthly on day 1 at 09:00, RL HIGHEST)'
         'register.need_admin'  = 'Run this script as Administrator to register the scheduled task.'
         'register.failed'      = 'Failed to create scheduled task.'
         'register.created'     = 'Scheduled task "!TASK_NAME!" created — runs on the 1st of each month at 09:00.'

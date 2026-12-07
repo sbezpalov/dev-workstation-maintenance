@@ -1,4 +1,4 @@
-# Project i18n — shared by PowerShell modules and CMD export (lib/i18n-export.ps1)
+﻿# Project i18n — shared by PowerShell modules and CMD export (lib/i18n-export.ps1)
 
 . (Join-Path $PSScriptRoot 'i18n-data.ps1')
 
@@ -37,7 +37,7 @@ function Read-IniLanguageValue {
         $parts = $trimmed -split '=', 2
         if ($parts.Count -lt 2) { continue }
         if ($parts[0].Trim() -eq 'LANGUAGE') {
-            return $parts[1].Trim()
+            return ($parts[1] -split '#', 2)[0].Trim()
         }
     }
 
