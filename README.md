@@ -1,6 +1,6 @@
 # Dev Workstation Maintenance
 
-[![Version](https://img.shields.io/badge/version-1.3.0-blue.svg)](VERSION)
+[![Version](https://img.shields.io/badge/version-1.4.0-blue.svg)](VERSION)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 **English** · [Русский](README.ru.md)
@@ -15,7 +15,7 @@ Python is required for IDEs and AI tools (Cursor, Antigravity, Claude Code, Chat
 
 Script UI is localized: **English** (default) and **Russian** (`en` / `ru`). Optional `auto` follows the Windows UI language.
 
-Current project version: **1.3.0** (see [`VERSION`](VERSION); also `VERSION` in `config/project.ini`).
+Current project version: **1.4.0** (see [`VERSION`](VERSION); also `VERSION` in `config/project.ini`).
 
 License: **MIT** — see [LICENSE](LICENSE).
 
@@ -96,6 +96,8 @@ maintain-dev-workstation.cmd [options]
 |------|-------------|
 | `--dry-run` | Show plan without applying changes |
 | `--audit` | Only check local repositories and tools |
+| `--fetch` | Refresh the tracked remote branch before comparing commits |
+| `--check-tools` | Check versions, run known CLI probes and validate skill metadata |
 | `--root DIR` | Audit one checkout or a directory of projects |
 | `--docs` | Include the full deterministic ECC documentation audit |
 | `--json` | Print the audit report as JSON |
@@ -134,26 +136,46 @@ maintain-dev-workstation.cmd [options]
 
 ### Repository and local tool audit
 
-Run `--audit` as a regular user. It skips updates and cleanup, performs no `fetch` and creates no maintenance log. Installation and update options cannot be combined with this mode.
+Run `--audit` as a regular user. It uses local data by default, skips package installation and cleanup, and creates no maintenance log. Package installation and update options cannot be combined with this mode.
 
 ```cmd
 maintain-dev-workstation.cmd --audit --root .
 maintain-dev-workstation.cmd --audit --root "D:\My projects" --docs
-maintain-dev-workstation.cmd --audit --docs --strict --json > "%TEMP%\workspace-audit.json"
+maintain-dev-workstation.cmd --audit --fetch --check-tools --dry-run
+maintain-dev-workstation.cmd --audit --fetch --check-tools --docs --strict --json > "%TEMP%\workspace-audit.json"
 ```
 
 The default root is the parent of this tool's directory. A root containing `.git` selects that checkout alone. Otherwise the audit checks immediate subdirectories with a `.git` file or directory, including linked worktrees. It lists skipped child links and junctions in `skippedDirectories`. An empty selection returns 1.
 
 - **Git.** The `+N -M` values show commits ahead of and behind the local upstream reference as of the last sync. Behind is a warning. Conflicts and inaccessible repositories are errors. Local changes, no upstream, and a missing README are informational. Submodule changes are excluded. If tracked files have a `filter` attribute, the audit skips `git status`, reports a warning and leaves `dirty` as `null`.
-- **Tools.** Each [tool list](config/audit-tools.list) row specifies requirement, type and name, such as `optional|command|graphify` or `required|skill|repo-tidy`. The audit looks up commands on PATH and `SKILL.md` files in the user's `.agents` and `.codex` skill directories. It also checks the target file of simple CMD wrappers. It does not execute list entries or check versions. Missing required tools are errors. Missing optional tools are warnings. Git and Python are built in.
+- **Tools.** By default the audit checks PATH, targets of simple CMD wrappers and `SKILL.md` files in the user's `.agents` and `.codex` skill directories. Git and Python are built in.
 - **Documentation.** With `--docs`, provide `python` or `python3` on PATH and a trusted `docs-governance/scripts/audit-docs.py` in the user's skill directories. ECC runs with `--scope full` and applies its own workspace profile. INFO messages about optional documents do not count as issues. Warnings and integrity errors are grouped by section. A crash, skipped check or timeout returns 1. Run the installed ECC script with the affected project's `--root` for details. Review the content separately for semantic accuracy.
 
 JSON schema version 1 includes `toolVersion`, `startedAtUtc`, and one entry per item in `tools` and `repositories`. The `summary` fields `dirty`, `ahead`, `behind` and `conflicts` count repositories. The `warnings` and `errors` fields count affected items at their highest severity. The `docsWarnings` and `docsErrors` fields count individual ECC findings, and `docsChecked` counts completed ECC checks. The `exitCode` field matches the process status. Review the local path, project and branch names before sharing a report.
 
-For a custom tool list, run the [PowerShell entry point](audit-workspace.ps1) directly.
+#### Refreshing branch information
+
+`--fetch` contacts only the remote branch tracked by the current branch. Git downloads objects and refreshes the matching ref under `refs/remotes`. It skips merges, branch switches, tags, pruning and writes to `FETCH_HEAD`. Local commits, the index, working files and submodules remain intact. Each fetch has a 60-second timeout.
+
+Branches without a remote upstream are skipped with a warning. A failed fetch sets `git.fetch`, supplies a category in `git.fetchReason` when available and leaves `ahead` and `behind` as `null`. The remaining repositories are still checked. The summary counts `fetched`, `fetchFailed` and `fetchSkipped`. Configure Git authentication in advance. The audit never prompts for passwords.
+
+#### Checking tools
+
+`--check-tools` runs short [built-in probes](lib/audit-probes.ps1). Each [tool list](config/audit-tools.list) row defines requirement, type, name and an optional minimum version, such as `optional|command|node|22.0.0` or `required|skill|repo-tidy`. Use two to four numeric components. List entries cannot supply executable arguments. The audit does not query online package registries.
+
+| Item | Check |
+|---|---|
+| Known CLI | Exit code and expected version or help output. Some wrappers use installed package metadata for the version |
+| Impeccable on Windows | CLI version and engine checksum against the local manifest, without downloads |
+| Ghidra | Launch files, application version and Java compatibility without starting the GUI |
+| Skill | Name, description and nonempty `SKILL.md` body, without executing instructions |
+
+Tool `status` in JSON records availability, while `check.status` records probe results. When a tool does not declare a version, `check.revision` can contain a shortened file SHA-256. A fingerprint cannot satisfy a minimum version. Missing tools, failed checks, outdated versions and unsupported probes count as errors for `required` entries and warnings for `optional` entries. See `probesPassed`, `probesFailed`, `probesSkipped` and `versions` in the summary.
+
+`--dry-run` previews `--fetch` and `--check-tools`. Local Git checks and explicitly requested ECC checks still run. For a custom list, run the [PowerShell entry point](audit-workspace.ps1) directly.
 
 ```powershell
-./audit-workspace.ps1 -Root . -ToolsFile ./config/audit-tools.list -Docs -Strict -Json
+./audit-workspace.ps1 -Root . -ToolsFile ./config/audit-tools.list -Fetch -CheckTools -Docs -Strict -Json
 ```
 
 ### Disk cleanup
@@ -237,7 +259,7 @@ Project-wide settings:
 LANGUAGE=en
 
 # SemVer (also in root VERSION file)
-VERSION=1.3.0
+VERSION=1.4.0
 
 # winget: machine | user | auto
 # machine = all users on this computer (default; usually needs Administrator)
@@ -412,7 +434,7 @@ Task `DevWorkstationMaintenance` runs on the 1st of each month at 09:00.
 ```
 dev-workstation-maintenance/
 ├── LICENSE                        # MIT
-├── VERSION                        # Project SemVer (currently 1.3.0)
+├── VERSION                        # Project SemVer (currently 1.4.0)
 ├── CHANGELOG.md                   # Keep a Changelog
 ├── SECURITY.md / SECURITY.ru.md   # Security policy (GitHub Security tab)
 ├── CONTRIBUTING.md / .ru.md       # Contribution guide
@@ -442,6 +464,7 @@ dev-workstation-maintenance/
 │   └── secrets.env.example        # Secrets template
 ├── lib/
 │   ├── audit-tools.ps1            # Command, wrapper and skill discovery
+│   ├── audit-probes.ps1           # Version and health checks
 │   ├── workspace-audit.ps1        # Git and ECC checks, report aggregation
 │   ├── i18n.ps1                   # Localization core (PowerShell)
 │   ├── i18n-data.ps1              # ru / en strings
@@ -456,6 +479,8 @@ dev-workstation-maintenance/
 │   └── cleanup-i18n.ps1           # Compatibility wrapper → i18n.ps1
 ├── tests/
 │   ├── audit.ps1                  # Disposable checkout and audit tests
+│   ├── audit-fetch.ps1            # Offline git fetch integration tests
+│   ├── audit-probes.ps1           # Tool and version checks
 │   └── validate.ps1               # Syntax, encoding, schema, i18n, cleanup, and CLI checks
 └── logs/                          # Logs (gitignored: /logs/)
 ```

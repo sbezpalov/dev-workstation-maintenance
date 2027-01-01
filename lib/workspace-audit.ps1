@@ -1,7 +1,10 @@
 ﻿. (Join-Path $PSScriptRoot 'audit-tools.ps1')
 
+. (Join-Path $PSScriptRoot 'audit-probes.ps1')
+
 function Invoke-AuditProcess {
-    param([string]$Executable, [string[]]$Arguments, [int]$TimeoutSeconds = 30)
+    param([string]$Executable, [string[]]$Arguments, [int]$TimeoutSeconds = 30, [switch]$GitFetch,
+        [switch]$ToolProbe, [string]$SshCommand)
 
     $process = New-Object Diagnostics.Process
     $info = $process.StartInfo
@@ -11,9 +14,18 @@ function Invoke-AuditProcess {
     $info.CreateNoWindow = $true
     $info.RedirectStandardOutput = $true
     $info.RedirectStandardError = $true
+    $info.RedirectStandardInput = $true
     $info.StandardOutputEncoding = [Text.Encoding]::UTF8
     $info.StandardErrorEncoding = [Text.Encoding]::UTF8
-    if ($null -ne $info.ArgumentList) {
+    if ($ToolProbe -and [IO.Path]::GetExtension($Executable) -eq '.cmd') {
+        # Never pass free-form arguments or a tool list row to cmd.exe.
+        $options = $Arguments -join ' '
+        if ($options -notin @('--version','--help','docs-governance','release-pin --help') -or
+            $Executable -match '["\r\n%]') { throw 'invalidProbe' }
+        $info.FileName = Join-Path $env:SystemRoot 'System32/cmd.exe'
+        $info.EnvironmentVariables['DWM_PROBE_CMD'] = $Executable
+        $info.Arguments = '/d /v:off /s /c ""%DWM_PROBE_CMD%" ' + $options + '"'
+    } elseif ($null -ne $info.ArgumentList) {
         foreach ($arg in $Arguments) { $info.ArgumentList.Add($arg) }
     } else {
         # Windows PowerShell 5.1 has no ArgumentList. Inputs are fixed switches
@@ -34,14 +46,28 @@ function Invoke-AuditProcess {
     $info.EnvironmentVariables['GIT_TERMINAL_PROMPT'] = '0'
     $info.EnvironmentVariables['GIT_NO_LAZY_FETCH'] = '1'
     $info.EnvironmentVariables['GIT_ALLOW_PROTOCOL'] = 'none'
+    if ($ToolProbe) {
+        $info.EnvironmentVariables.Remove('PYTHONPATH')
+        $info.EnvironmentVariables.Remove('NODE_OPTIONS')
+        $info.EnvironmentVariables['PYTHONDONTWRITEBYTECODE'] = '1'
+        $info.EnvironmentVariables['PYTHONUTF8'] = '1'
+        $info.EnvironmentVariables['NO_COLOR'] = '1'
+    }
+    if ($GitFetch) {
+        $info.EnvironmentVariables['GIT_ALLOW_PROTOCOL'] = 'https:ssh:file'
+        $info.EnvironmentVariables['GCM_INTERACTIVE'] = 'never'
+        if ($SshCommand) { $info.EnvironmentVariables['GIT_SSH_COMMAND'] = $SshCommand }
+        $info.EnvironmentVariables['LC_ALL'] = 'C'
+    }
     $info.EnvironmentVariables['GIT_CONFIG_COUNT'] = '2'
     $info.EnvironmentVariables['GIT_CONFIG_KEY_0'] = 'core.fsmonitor'
     $info.EnvironmentVariables['GIT_CONFIG_VALUE_0'] = 'false'
     $info.EnvironmentVariables['GIT_CONFIG_KEY_1'] = 'core.untrackedCache'
     $info.EnvironmentVariables['GIT_CONFIG_VALUE_1'] = 'false'
-    $result = [pscustomobject]@{ code=-1; output=''; stderr=$false; timeout=$false }
+    $result = [pscustomobject]@{ code=-1; output=''; stderr=$false; timeout=$false; reason=$null }
     try {
         [void]$process.Start()
+        $process.StandardInput.Close()
         $outTask = $process.StandardOutput.ReadToEndAsync()
         $errTask = $process.StandardError.ReadToEndAsync()
         if (-not $process.WaitForExit($TimeoutSeconds * 1000)) {
@@ -51,12 +77,78 @@ function Invoke-AuditProcess {
             $result.code = $process.ExitCode
             $result.output = $outTask.Result
             $result.stderr = -not [string]::IsNullOrWhiteSpace($errTask.Result)
+            if ($GitFetch -and $result.code -ne 0) { $result.reason = Get-AuditFetchError $errTask.Result }
         }
     } catch {
         # No raw process errors, paths from Git output or tracebacks in reports.
         $result.code = -1
     } finally { $process.Dispose() }
     return $result
+}
+
+function Get-AuditFetchError {
+    param([string]$Message)
+    switch -Regex ($Message) {
+        'identity file .*not accessible|identity file .*no such file|no such identity' { return 'identity' }
+        'host key verification failed|host identification has changed|no .*host key is known' { return 'hostKey' }
+        'cannot prompt|could not read (username|password)|authentication failed|permission denied|unable to get password|terminal prompts disabled|error: (401|403)' { return 'authentication' }
+        'could not resolve|connection (refused|timed out|reset)|failed to connect|network is unreachable' { return 'network' }
+        'couldn.t find remote ref' { return 'branchMissing' }
+        'repository .*not found|repository not found' { return 'repository' }
+        default { return 'other' }
+    }
+}
+
+function Get-AuditSshCommand {
+    param([string]$Configured)
+    if (-not $Configured) { $Configured = 'ssh' }
+    # Keep a trusted repository's OpenSSH executable and options. Put the
+    # non-interactive options first because OpenSSH uses the first value.
+    if ($Configured -match '[;&|<>$`\r\n]' -or
+        $Configured -notmatch '^((?:"[^"]*[\\/]ssh(?:\.exe)?"|''[^'']*[\\/]ssh(?:\.exe)?''|(?:[^\s"'' ]*[\\/])?ssh(?:\.exe)?))([ \t].*)?$') {
+        return
+    }
+    return $Matches[1] + ' -o BatchMode=yes -o StrictHostKeyChecking=yes -o UpdateHostKeys=no -o ConnectTimeout=10' + $Matches[2]
+}
+
+function Invoke-AuditFetch {
+    param([string]$Git, [string]$Path, [switch]$DryRun, [ref]$FailureReason)
+    $base = @('-C',$Path)
+    # Resolve the current branch's actual mapping, including non-origin remotes.
+    # Never use a configured wildcard refspec to choose what can be written.
+    $format = '--format=%(HEAD)%09%(upstream:remotename)%09%(upstream:remoteref)%09%(upstream)'
+    $refs = Invoke-AuditProcess $Git ($base + @('for-each-ref',$format,'refs/heads'))
+    if ($refs.timeout) { return 'timeout' }
+    if ($refs.code -ne 0 -or $refs.stderr) { return 'failed' }
+    if ($refs.output -notmatch '(?m)^\*\t([^\t\r\n]*)\t([^\t\r\n]*)\t([^\t\r\n]*)\r?$') { return 'noUpstream' }
+    $remote, $source, $target = $Matches[1], $Matches[2], $Matches[3]
+    if (-not $remote) { return 'noUpstream' }
+    if ($remote -eq '.') { return 'localOnly' }
+    if ($remote -notmatch '^[a-z0-9_][a-z0-9_.-]*$' -or
+        $source -cnotmatch '^refs/heads/[^":]+$' -or $target -match '[" :]' -or
+        -not $target.StartsWith("refs/remotes/$remote/", [StringComparison]::Ordinal) -or
+        $target.EndsWith('/HEAD')) { return 'invalidTracking' }
+    # A symbolic remote-tracking ref could redirect a write into refs/heads.
+    $sym = Invoke-AuditProcess $Git ($base + @('symbolic-ref','--quiet',$target))
+    if ($sym.code -ne 1) { return 'invalidTracking' }
+    if ($DryRun) { return 'planned' }
+    $ssh = $null
+    $url = Invoke-AuditProcess $Git ($base + @('remote','get-url',$remote))
+    if ($url.code -ne 0) { return 'failed' }
+    if ($url.output -match '^(?:ssh://|(?:[^/\s:]+@)?[^/\s:]+:(?![\\/]))') {
+        $config = Invoke-AuditProcess $Git ($base + @('config','--get','core.sshCommand'))
+        if ($config.code -notin @(0,1)) { return 'failed' }
+        $ssh = Get-AuditSshCommand $config.output.Trim()
+        if (-not $ssh) { $FailureReason.Value = 'sshClient'; return 'failed' }
+    }
+    $argsList = $base + @('-c','credential.interactive=false','-c','core.hooksPath=/dev/null',
+        'fetch','--quiet','--atomic','--no-tags','--no-prune','--no-prune-tags',
+        '--no-write-fetch-head','--no-recurse-submodules','--no-auto-maintenance',
+        '--no-write-commit-graph','--refmap=','--',$remote,"${source}:$target")
+    $run = Invoke-AuditProcess $Git $argsList 60 -GitFetch -SshCommand $ssh
+    if ($run.timeout) { return 'timeout' }
+    if ($run.code -ne 0) { $FailureReason.Value = $run.reason; return 'failed' }
+    return 'fetched'
 }
 
 function ConvertFrom-AuditGitStatus {
@@ -77,7 +169,7 @@ function ConvertFrom-AuditGitStatus {
 }
 
 function Get-AuditGitStatus {
-    param([string]$Path, [string]$Git)
+    param([string]$Path, [string]$Git, [switch]$Fetch, [switch]$DryRun)
     if (-not $Git) { return [pscustomobject]@{ status='unavailable'; dirty=$null } }
     $base = @('-C', $Path)
     # Guard against Git walking past a broken .git marker to an ancestor.
@@ -91,11 +183,19 @@ function Get-AuditGitStatus {
     if ($files.timeout) { return [pscustomobject]@{ status='timeout'; dirty=$null } }
     if ($files.code -ne 0 -or $files.stderr) { return [pscustomobject]@{ status='error'; dirty=$null } }
     if ($files.output) { return [pscustomobject]@{ status='filtered'; dirty=$null } }
+    $reason = $null
+    $fetchState = if ($Fetch) { Invoke-AuditFetch $Git $Path -DryRun:$DryRun -FailureReason ([ref]$reason) } else { 'notRequested' }
     $state = Invoke-AuditProcess $Git ($base + @('status','--porcelain=v2','--branch','--no-renames',
         '--ignore-submodules=all','--untracked-files=normal'))
-    if ($state.timeout) { return [pscustomobject]@{ status='timeout'; dirty=$null } }
-    if ($state.code -ne 0 -or $state.stderr) { return [pscustomobject]@{ status='error'; dirty=$null } }
-    return ConvertFrom-AuditGitStatus $state.output
+    if ($state.timeout) { return [pscustomobject]@{ status='timeout'; dirty=$null; fetch=$fetchState } }
+    if ($state.code -ne 0 -or $state.stderr) { return [pscustomobject]@{ status='error'; dirty=$null; fetch=$fetchState } }
+    $result = ConvertFrom-AuditGitStatus $state.output
+    if ($result.status -eq 'ok' -and $fetchState -in @('failed','timeout','invalidTracking')) {
+        $result.ahead = $result.behind = $null
+    }
+    $result | Add-Member -NotePropertyName fetch -NotePropertyValue $fetchState
+    if ($reason) { $result | Add-Member -NotePropertyName fetchReason -NotePropertyValue $reason }
+    return $result
 }
 
 function ConvertFrom-AuditDocsResult {
@@ -144,7 +244,7 @@ function Get-AuditDocsStatus {
 }
 
 function Get-AuditRepository {
-    param([IO.DirectoryInfo]$Directory, $Inventory, [switch]$Docs)
+    param([IO.DirectoryInfo]$Directory, $Inventory, [switch]$Docs, [switch]$Fetch, [switch]$DryRun)
     $path = $Directory.FullName
     $readme = $null
     try {
@@ -152,18 +252,22 @@ function Get-AuditRepository {
         if ($marker.Attributes -band [IO.FileAttributes]::ReparsePoint) {
             $git = [pscustomobject]@{ status='invalid'; dirty=$null }
         } else {
-            $git = Get-AuditGitStatus $path $Inventory.Git
+            $git = Get-AuditGitStatus $path $Inventory.Git -Fetch:$Fetch -DryRun:$DryRun
         }
         $readme = [bool](Get-ChildItem -LiteralPath $path -File -Force -Filter 'README*' -ErrorAction Stop |
             Where-Object { $_.Name -match '^README(\..+)?$' -and -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) } |
             Select-Object -First 1)
     } catch { $git = [pscustomobject]@{ status='error'; dirty=$null } }
+    if (-not $git.fetch) {
+        $git | Add-Member -NotePropertyName fetch -NotePropertyValue $(if ($Fetch) { 'skipped' } else { 'notRequested' })
+    }
     $documentation = Get-AuditDocsStatus $path $Inventory $git.status -Docs:$Docs
     $status = 'ok'
-    if ($git.status -eq 'filtered' -or $git.behind -gt 0 -or $documentation.status -eq 'warning') {
+    if ($git.status -eq 'filtered' -or $git.behind -gt 0 -or $documentation.status -eq 'warning' -or
+        $git.fetch -in @('noUpstream','localOnly','skipped')) {
         $status = 'warning'
     }
-    if ($git.status -notin @('ok','filtered') -or $git.conflicts -gt 0 -or
+    if ($git.status -notin @('ok','filtered') -or $git.conflicts -gt 0 -or $git.fetch -in @('failed','timeout','invalidTracking') -or
         $documentation.status -in @('failed','error','timeout','skipped')) {
         $status = 'error'
     }
@@ -177,10 +281,15 @@ function Invoke-WorkspaceAudit {
         [string]$UserHome = $HOME,
         [scriptblock]$OnRepository,
         [switch]$Docs,
+        [switch]$Fetch,
+        [switch]$CheckTools,
+        [switch]$DryRun,
         [switch]$Strict
     )
     $summary = [pscustomobject]@{
         repositories=0; dirty=0; ahead=0; behind=0; conflicts=0; tools=0; available=0
+        fetched=0; fetchSkipped=0; fetchFailed=0
+        probesPassed=0; probesFailed=0; probesSkipped=0; versions=0
         docsChecked=0; docsWarnings=0; docsErrors=0; warnings=0; errors=0
     }
     $versionFile = Join-Path (Split-Path -Parent $PSScriptRoot) 'VERSION'
@@ -188,6 +297,7 @@ function Invoke-WorkspaceAudit {
         schemaVersion=1; toolVersion=[IO.File]::ReadAllText($versionFile).Trim()
         startedAtUtc=[DateTime]::UtcNow.ToString('o')
         root=$null; docsRequested=[bool]$Docs; strict=[bool]$Strict
+        fetchRequested=[bool]$Fetch; toolChecksRequested=[bool]$CheckTools; dryRun=[bool]$DryRun
         tools=@(); repositories=@(); skippedDirectories=@()
         problem=$null; summary=$summary; exitCode=2
     }
@@ -204,7 +314,7 @@ function Invoke-WorkspaceAudit {
         return $report
     }
     try {
-        $inventory = Read-AuditTools $ToolsFile $UserHome -Docs:$Docs
+        $inventory = Read-AuditTools $ToolsFile $UserHome -Docs:$Docs -CheckTools:$CheckTools
     } catch {
         $report.problem = 'invalidTools'
         return $report
@@ -213,8 +323,19 @@ function Invoke-WorkspaceAudit {
     $summary.tools = $report.tools.Count
     foreach ($tool in $report.tools) {
         if ($tool.status -eq 'ok') { $summary.available++ }
-        elseif ($tool.required) { $summary.errors++ }
-        else { $summary.warnings++ }
+        $issue = $tool.status -ne 'ok'
+        if ($CheckTools) {
+            $check = Invoke-AuditToolCheck $tool $inventory -DryRun:$DryRun
+            $tool | Add-Member -NotePropertyName check -NotePropertyValue $check
+            if ($check.version) { $summary.versions++ }
+            if ($check.status -eq 'passed') { $summary.probesPassed++ }
+            elseif ($check.status -in @('skipped','planned','unsupported')) { $summary.probesSkipped++ }
+            else { $summary.probesFailed++ }
+            if ($check.status -notin @('passed','planned')) { $issue = $true }
+        }
+        if ($issue) {
+            if ($tool.required) { $summary.errors++ } else { $summary.warnings++ }
+        }
     }
     $report.repositories = @(foreach ($candidate in $candidates) {
         if ($candidate.Attributes -band [IO.FileAttributes]::ReparsePoint) {
@@ -229,7 +350,7 @@ function Invoke-WorkspaceAudit {
             continue
         }
         if ($OnRepository) { $null = & $OnRepository $candidate.Name }
-        Get-AuditRepository $candidate $inventory -Docs:$Docs
+        Get-AuditRepository $candidate $inventory -Docs:$Docs -Fetch:$Fetch -DryRun:$DryRun
     })
     $summary.repositories = $report.repositories.Count
     if (-not $summary.repositories) {
@@ -237,6 +358,9 @@ function Invoke-WorkspaceAudit {
         $summary.errors++
     }
     foreach ($repo in $report.repositories) {
+        if ($repo.git.fetch -eq 'fetched') { $summary.fetched++ }
+        elseif ($repo.git.fetch -in @('failed','timeout','invalidTracking')) { $summary.fetchFailed++ }
+        elseif ($Fetch) { $summary.fetchSkipped++ }
         if ($repo.git.dirty) { $summary.dirty++ }
         if ($repo.git.ahead -gt 0) { $summary.ahead++ }
         if ($repo.git.behind -gt 0) { $summary.behind++ }

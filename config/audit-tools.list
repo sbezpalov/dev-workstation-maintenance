@@ -1,5 +1,6 @@
-# Local inventory only. These entries are never executed.
-# required|optional  /  command|skill  /  name (separated by pipes)
+# Fields separated by pipes: required or optional, command or skill, name,
+# optional minimum version. Only --check-tools uses built-in probe recipes.
+# Example: optional|command|node|22.0.0
 # Git is always required. --docs also requires Python and ECC audit-docs.py.
 optional|command|node
 optional|command|pwsh

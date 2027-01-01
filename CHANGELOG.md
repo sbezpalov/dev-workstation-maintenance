@@ -9,7 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Read-only `--audit` for one checkout or a directory of repositories, with local Git tracking and conflict status, configurable command and skill checks, and optional ECC documentation checks via `--docs`
+- Local `--audit` for one checkout or a directory of repositories, with Git tracking and conflict status, configurable command and skill checks, and optional ECC documentation checks via `--docs`
+- Optional `--fetch` to refresh only the current branch's remote-tracking ref with non-interactive authentication, explicit failure categories and no changes to local branches, working files or the index
+- Optional `--check-tools` for CLI and skill health, installed versions, minimum versions and file fingerprints. Both new options support `--dry-run` and structured JSON results
+- Offline Git bundle tests for preserving staged, unstaged and untracked changes, plus tests for probe output, unknown commands, skill metadata, version comparisons and engine checksums
 - English and Russian summaries, versioned JSON output, `--strict` handling of warnings and isolated workspace tests in both PowerShell hosts
 - `.editorconfig` and expanded `.gitattributes` for consistent line endings and encodings across platforms
 - `--dry-run`, `--language`, and `--help` / `-h` / `/?` support for `register-scheduled-task.cmd`
@@ -18,7 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Bumped the development version to `1.3.0`
+- Bumped the development version to `1.4.0`
 - PATH refresh in `maintain-dev-workstation.cmd` now deduplicates entries and expands environment variables safely without `call set` re-parsing or 8191-character overflow
 - `winget` up-to-date and already-installed exit codes (`-1978335189`, `-1978335135`) are recognized as clean successes without spurious scope-fallback retries
 - Python/pip maintenance checks pip module availability, invokes the resolved Python executable directly, and parses outdated packages via `--format=freeze` with safe package-name filtering

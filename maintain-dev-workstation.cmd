@@ -18,20 +18,22 @@ set "LOG_DIR=%SCRIPT_DIR%logs"
 set "WINGET_SCOPE=machine"
 set "WINGET_SCOPE_CLI=0"
 set "WINGET_SCOPE_ARGS="
-set "PROJECT_VERSION=1.3.0"
+set "PROJECT_VERSION=1.4.0"
 set "TIMESTAMP="
 set "LOG_FILE="
 
 if exist "%VERSION_FILE%" (
     set /p PROJECT_VERSION=<"%VERSION_FILE%"
 )
-if not defined PROJECT_VERSION set "PROJECT_VERSION=1.3.0"
+if not defined PROJECT_VERSION set "PROJECT_VERSION=1.4.0"
 
 set "SHOW_HELP=0"
 set "DRY_RUN=0"
 set "AUDIT_MODE="
 set "AUDIT_ROOT="
 set "AUDIT_DOCS="
+set "AUDIT_FETCH="
+set "AUDIT_CHECK_TOOLS="
 set "AUDIT_JSON="
 set "AUDIT_STRICT="
 set "MAINTENANCE_ONLY="
@@ -76,6 +78,14 @@ if /i "!ARG!"=="--audit" (
     goto :continue_args
 )
 if /i "!ARG!"=="--root" goto :read_audit_root
+if /i "!ARG!"=="--fetch" (
+    set "AUDIT_FETCH= -Fetch"
+    goto :continue_args
+)
+if /i "!ARG!"=="--check-tools" (
+    set "AUDIT_CHECK_TOOLS= -CheckTools"
+    goto :continue_args
+)
 if /i "!ARG!"=="--docs" (
     set "AUDIT_DOCS= -Docs"
     goto :continue_args
@@ -298,8 +308,8 @@ shift
 goto :parse_args
 
 :args_done
-set "AUDIT_FLAGS=!AUDIT_DOCS!!AUDIT_JSON!!AUDIT_STRICT!"
-if not defined AUDIT_MODE if defined AUDIT_FLAGS set "ARG_ERROR=--docs, --json and --strict require --audit"
+set "AUDIT_FLAGS=!AUDIT_DOCS!!AUDIT_JSON!!AUDIT_STRICT!!AUDIT_FETCH!!AUDIT_CHECK_TOOLS!"
+if not defined AUDIT_MODE if defined AUDIT_FLAGS set "ARG_ERROR=--docs, --json, --strict, --fetch and --check-tools require --audit"
 if not defined AUDIT_MODE if defined AUDIT_ROOT set "ARG_ERROR=--root requires --audit"
 if defined AUDIT_MODE if defined MAINTENANCE_ONLY set "ARG_ERROR=--audit cannot be combined with maintenance options"
 if defined PROJECT_LANGUAGE (
@@ -313,9 +323,10 @@ if defined ARG_ERROR (
     exit /b 2
 )
 
-:: Isolate the read-only path before logging, package configuration and UAC.
+:: Isolate the audit before logging, package configuration and UAC.
 if defined AUDIT_MODE if "!SHOW_HELP!"=="0" (
     if not defined AUDIT_ROOT set "AUDIT_ROOT=!SCRIPT_DIR!.."
+    if "!DRY_RUN!"=="1" set "AUDIT_FLAGS=!AUDIT_FLAGS! -DryRun"
     if defined PROJECT_LANGUAGE set "AUDIT_FLAGS=!AUDIT_FLAGS! -Language !PROJECT_LANGUAGE!"
     "!SystemRoot!\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "!SCRIPT_DIR!audit-workspace.ps1" -Root "!AUDIT_ROOT!" !AUDIT_FLAGS!
     exit /b !ERRORLEVEL!
@@ -369,6 +380,8 @@ echo !I18N_maintain_usage_title!
 echo.
 echo !I18N_maintain_usage_opt_dry_run!
 echo !I18N_maintain_usage_opt_audit!
+echo !I18N_maintain_usage_opt_fetch!
+echo !I18N_maintain_usage_opt_check_tools!
 echo !I18N_maintain_usage_opt_root!
 echo !I18N_maintain_usage_opt_docs!
 echo !I18N_maintain_usage_opt_json!

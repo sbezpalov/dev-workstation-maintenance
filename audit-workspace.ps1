@@ -4,6 +4,9 @@ param(
     [string]$ToolsFile,
     [ValidateSet('en','ru','auto')][string]$Language,
     [switch]$Docs,
+    [switch]$Fetch,
+    [switch]$CheckTools,
+    [switch]$DryRun,
     [switch]$Json,
     [switch]$Strict
 )
@@ -20,15 +23,30 @@ function Write-AuditReport {
     $summary = $Report.summary
     Write-Output (L 'audit.tools' $summary.available $summary.tools)
     foreach ($tool in $Report.tools) {
-        if ($tool.status -eq 'ok') { continue }
-        $level = if ($tool.required) { 'error' } else { 'warning' }
-        Write-Output ("  [{0}] {1} {2} - {3}" -f (L "audit.$level"), (L "audit.$($tool.type)"), $tool.name, (L "audit.$($tool.status)"))
+        if ($tool.status -eq 'ok' -and -not $Report.toolChecksRequested) { continue }
+        $level = 'ok'
+        $details = if ($tool.status -ne 'ok') { L "audit.$($tool.status)" } else {
+            L "audit.probe.$($tool.check.status)"
+        }
+        if ($tool.status -ne 'ok' -or $tool.check.status -notin @('passed','planned')) {
+            $level = if ($tool.required) { 'error' } else { 'warning' }
+        }
+        if ($tool.check.version) { $details = "$($tool.check.version) - $details" }
+        if ($tool.check.expectedEngine) { $details += " (engine $($tool.check.expectedEngine))" }
+        if ($tool.check.revision) { $details += " $($tool.check.revision)" }
+        if ($tool.minimum) { $details += " (>= $($tool.minimum))" }
+        Write-Output ("  [{0}] {1} {2} - {3}" -f (L "audit.$level"), (L "audit.$($tool.type)"), $tool.name, $details)
+    }
+    if ($Report.toolChecksRequested) {
+        Write-Output (L 'audit.probes' $summary.probesPassed $summary.probesFailed $summary.probesSkipped $summary.versions)
     }
 
     Write-Output (L 'audit.repositories' $summary.repositories $Report.root)
     foreach ($repo in $Report.repositories) {
         $git = $repo.git
         $parts = @(
+            if ($Report.fetchRequested) { L "audit.fetch.$($git.fetch)" }
+            if ($git.fetchReason) { L "audit.reason.$($git.fetchReason)" }
             if ($git.status -eq 'ok') {
                 $git.branch
                 if ($null -ne $git.behind) { "+$($git.ahead) -$($git.behind)" }
@@ -46,6 +64,9 @@ function Write-AuditReport {
         Write-Output ("  [{0}] {1}  {2}" -f (L "audit.$($repo.status)"), $repo.name, ($parts -join ' | '))
     }
     if ($Report.skippedDirectories.Count) { Write-Output (L 'audit.skipped' ($Report.skippedDirectories -join ', ')) }
+    if ($Report.fetchRequested) {
+        Write-Output (L 'audit.fetch' $summary.fetched $summary.fetchFailed $summary.fetchSkipped)
+    }
     if ($Report.docsRequested) {
         Write-Output (L 'audit.docs' $summary.docsChecked $summary.repositories $summary.docsWarnings $summary.docsErrors)
     }
@@ -62,7 +83,8 @@ if (-not $Json) {
     }
 }
 try {
-    $report = Invoke-WorkspaceAudit -Root $Root -ToolsFile $ToolsFile -Docs:$Docs -Strict:$Strict -OnRepository $progress
+    $report = Invoke-WorkspaceAudit -Root $Root -ToolsFile $ToolsFile -Docs:$Docs -Strict:$Strict `
+        -Fetch:$Fetch -CheckTools:$CheckTools -DryRun:$DryRun -OnRepository $progress
 } finally {
     if ($progress) { Write-Progress -Activity (L 'audit.progress') -Completed }
 }

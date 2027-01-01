@@ -198,6 +198,9 @@ print('✓ Deterministic audit passed.')
     $badRoot = (& $entry -Root (Join-Path $sandbox 'missing') -Json) | ConvertFrom-Json
     Assert-Audit ($LASTEXITCODE -eq 2 -and $badRoot.problem -eq 'invalidRoot') 'nonexistent root'
 
+    . (Join-Path $PSScriptRoot 'audit-probes.ps1')
+    . (Join-Path $PSScriptRoot 'audit-fetch.ps1')
+
     if ($env:OS -eq 'Windows_NT') {
         $launcher = Join-Path $project 'maintain-dev-workstation.cmd'
         $logDir = Join-Path $project 'logs'
@@ -208,7 +211,9 @@ print('✓ Deterministic audit passed.')
         Assert-Audit ($code -eq $cli.exitCode -and $cli.repositories.Count -eq 1 -and $cli.repositories[0].name -eq 'linked checkout' -and $cli.root -eq $linked) 'CMD dispatch with special path'
         $cliStrict = (& $launcher --audit --root "$linked\" --strict --json) | ConvertFrom-Json
         Assert-Audit ($LASTEXITCODE -eq 1 -and $cliStrict.strict -and $cliStrict.summary.behind -eq 1) 'strict exit and trailing backslash'
-        foreach ($arguments in @(@('--audit','--with-openclaw'),@('--skip-npm','--audit'),@('--docs','--dry-run'),@('--audit','--root'),@('--audit','--root','--json'),@('--audit','--root','.','--root','..'),@('--root','.','--dry-run'))) {
+        $cliPlan = (& $launcher --audit --root $client --fetch --check-tools --dry-run --json) | ConvertFrom-Json
+        Assert-Audit ($cliPlan.fetchRequested -and $cliPlan.toolChecksRequested -and $cliPlan.dryRun -and $cliPlan.summary.probesPassed -eq 0) 'forward audit preview flags'
+        foreach ($arguments in @(@('--audit','--with-openclaw'),@('--skip-npm','--audit'),@('--docs','--dry-run'),@('--audit','--root'),@('--audit','--root','--json'),@('--audit','--root','.','--root','..'),@('--root','.','--dry-run'),@('--fetch','--dry-run'),@('--check-tools','--dry-run'))) {
             $output = & $launcher @arguments
             Assert-Audit ($LASTEXITCODE -eq 2 -and ($output -join '') -notmatch 'maintain_.*\.log') "invalid audit argument combination $arguments"
         }

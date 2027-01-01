@@ -6,6 +6,7 @@
 
 | Version | Supported |
 |---------|-----------|
+| 1.4.x   | Yes       |
 | 1.3.x   | Yes       |
 | 1.2.x   | Yes       |
 | < 1.2   | No        |
@@ -41,7 +42,10 @@ This repository is a **local Windows maintenance toolkit** (`cmd` / PowerShell /
 
 Run `--audit` without elevation on local checkouts you trust. Git reads repository configuration and worktree metadata. Use a trusted PATH for Git and Python. The optional `--docs` flag executes the installed ECC skill in your user profile, which can point to a separate checkout. Review its source and workspace profile before use.
 
-The report omits remote URLs, changed file names and raw process output. It includes local paths, repository names and branch names. Treat saved reports as private and review them before sharing.
+- `--fetch` allows HTTPS, SSH and local Git transports for the tracked upstream. It writes Git objects and remote-tracking refs. Check your remotes and configured credential helpers first. SSH requires an already trusted host and a non-interactive OpenSSH configuration.
+- `--check-tools` runs fixed probes for known tools on PATH and may invoke the installed ECC script with `--help`. Only enable it with trusted executables, wrappers and user profiles. Use `--dry-run` to preview both options.
+
+The report omits remote URLs, changed file names and raw process output. It includes local paths, repository names, branch names and, when requested, installed versions and fingerprints. Treat saved reports as private and review them before sharing.
 
 ### Secrets
 
