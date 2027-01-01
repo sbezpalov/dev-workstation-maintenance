@@ -1,6 +1,6 @@
 # Dev Workstation Maintenance
 
-[![Version](https://img.shields.io/badge/version-1.2.0-blue.svg)](VERSION)
+[![Version](https://img.shields.io/badge/version-1.3.0-blue.svg)](VERSION)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 **English** · [Русский](README.ru.md)
@@ -15,7 +15,7 @@ Python is required for IDEs and AI tools (Cursor, Antigravity, Claude Code, Chat
 
 Script UI is localized: **English** (default) and **Russian** (`en` / `ru`). Optional `auto` follows the Windows UI language.
 
-Current project version: **1.2.0** (see [`VERSION`](VERSION); also `VERSION` in `config/project.ini`).
+Current project version: **1.3.0** (see [`VERSION`](VERSION); also `VERSION` in `config/project.ini`).
 
 License: **MIT** — see [LICENSE](LICENSE).
 
@@ -23,6 +23,7 @@ License: **MIT** — see [LICENSE](LICENSE).
 
 ### Maintenance (`maintain-dev-workstation.cmd`)
 
+- [Repository and local tool audit](#repository-and-local-tool-audit) via `--audit`, with optional ECC documentation checks
 - Sequential `winget` package processing (avoids MSI lock contention)
 - Default install scope is **machine-wide** (`--scope machine`, all users); see `WINGET_SCOPE` in `config/project.ini`
 - Three modes in `packages.list`: `upgrade` / `install` / `ensure` (does not duplicate external Python/PHP installs)
@@ -56,7 +57,8 @@ License: **MIT** — see [LICENSE](LICENSE).
 ## Requirements
 
 - Windows 11 (or Windows 10 with [App Installer](https://apps.microsoft.com/detail/9NBLGGH4NNS1))
-- `winget` on PATH
+- For the audit, PowerShell 5.1+ and Git on PATH. The documentation check also needs Python 3 and the installed ECC `docs-governance` skill
+- For package updates, `winget` on PATH
 - For `WINGET_SCOPE=machine` (default): run **as Administrator** — otherwise some packages fall back without `--scope`
 - For the pip block: Python via `py` (Install Manager) or a real `python` on PATH (not the Store stub); if missing, `ensure` installs `Python.Python.3.14`
 - For the npm block: Node.js
@@ -68,6 +70,9 @@ License: **MIT** — see [LICENSE](LICENSE).
 ```cmd
 git clone https://github.com/sbezpalov/dev-workstation-maintenance.git
 cd dev-workstation-maintenance
+
+:: Check sibling repositories and local tools
+maintain-dev-workstation.cmd --audit
 
 :: Preview without changes
 maintain-dev-workstation.cmd --dry-run
@@ -90,6 +95,11 @@ maintain-dev-workstation.cmd [options]
 | Flag | Description |
 |------|-------------|
 | `--dry-run` | Show plan without applying changes |
+| `--audit` | Only check local repositories and tools |
+| `--root DIR` | Audit one checkout or a directory of projects |
+| `--docs` | Include the full deterministic ECC documentation audit |
+| `--json` | Print the audit report as JSON |
+| `--strict` | Return 1 for audit warnings as well as errors |
 | `--skip-winget` | Skip winget updates |
 | `--skip-pip` | Skip pip upgrade / check |
 | `--skip-npm` | Skip npm update / doctor |
@@ -121,6 +131,30 @@ maintain-dev-workstation.cmd [options]
 | `--language en\|ru\|auto` | UI language (default: `en`) |
 | `--scope machine\|user\|auto` | winget scope: machine / user / let winget decide (default: `machine`) |
 | `--help` | Show help |
+
+### Repository and local tool audit
+
+Run `--audit` as a regular user. It skips updates and cleanup, performs no `fetch` and creates no maintenance log. Installation and update options cannot be combined with this mode.
+
+```cmd
+maintain-dev-workstation.cmd --audit --root .
+maintain-dev-workstation.cmd --audit --root "D:\My projects" --docs
+maintain-dev-workstation.cmd --audit --docs --strict --json > "%TEMP%\workspace-audit.json"
+```
+
+The default root is the parent of this tool's directory. A root containing `.git` selects that checkout alone. Otherwise the audit checks immediate subdirectories with a `.git` file or directory, including linked worktrees. It lists skipped child links and junctions in `skippedDirectories`. An empty selection returns 1.
+
+- **Git.** The `+N -M` values show commits ahead of and behind the local upstream reference as of the last sync. Behind is a warning. Conflicts and inaccessible repositories are errors. Local changes, no upstream, and a missing README are informational. Submodule changes are excluded. If tracked files have a `filter` attribute, the audit skips `git status`, reports a warning and leaves `dirty` as `null`.
+- **Tools.** Each [tool list](config/audit-tools.list) row specifies requirement, type and name, such as `optional|command|graphify` or `required|skill|repo-tidy`. The audit looks up commands on PATH and `SKILL.md` files in the user's `.agents` and `.codex` skill directories. It also checks the target file of simple CMD wrappers. It does not execute list entries or check versions. Missing required tools are errors. Missing optional tools are warnings. Git and Python are built in.
+- **Documentation.** With `--docs`, provide `python` or `python3` on PATH and a trusted `docs-governance/scripts/audit-docs.py` in the user's skill directories. ECC runs with `--scope full` and applies its own workspace profile. INFO messages about optional documents do not count as issues. Warnings and integrity errors are grouped by section. A crash, skipped check or timeout returns 1. Run the installed ECC script with the affected project's `--root` for details. Review the content separately for semantic accuracy.
+
+JSON schema version 1 includes `toolVersion`, `startedAtUtc`, and one entry per item in `tools` and `repositories`. The `summary` fields `dirty`, `ahead`, `behind` and `conflicts` count repositories. The `warnings` and `errors` fields count affected items at their highest severity. The `docsWarnings` and `docsErrors` fields count individual ECC findings, and `docsChecked` counts completed ECC checks. The `exitCode` field matches the process status. Review the local path, project and branch names before sharing a report.
+
+For a custom tool list, run the [PowerShell entry point](audit-workspace.ps1) directly.
+
+```powershell
+./audit-workspace.ps1 -Root . -ToolsFile ./config/audit-tools.list -Docs -Strict -Json
+```
 
 ### Disk cleanup
 
@@ -203,7 +237,7 @@ Project-wide settings:
 LANGUAGE=en
 
 # SemVer (also in root VERSION file)
-VERSION=1.2.0
+VERSION=1.3.0
 
 # winget: machine | user | auto
 # machine = all users on this computer (default; usually needs Administrator)
@@ -369,16 +403,16 @@ Task `DevWorkstationMaintenance` runs on the 1st of each month at 09:00.
 
 | Code | Meaning |
 |------|---------|
-| `0` | Completed without fatal or package errors |
-| `1` | Prerequisite missing, localization failure, elevation cancelled, or one or more maintenance operations failed |
-| `2` | Invalid CLI argument, option value, or configuration parameter |
+| `0` | Success. Audit warnings are allowed unless `--strict` is set |
+| `1` | Missing prerequisite, localization failure, cancelled elevation, failed maintenance or audit, or warnings with `--strict` |
+| `2` | Invalid argument, root directory or configuration |
 
 ## Project layout
 
 ```
 dev-workstation-maintenance/
 ├── LICENSE                        # MIT
-├── VERSION                        # Project SemVer (currently 1.2.0)
+├── VERSION                        # Project SemVer (currently 1.3.0)
 ├── CHANGELOG.md                   # Keep a Changelog
 ├── SECURITY.md / SECURITY.ru.md   # Security policy (GitHub Security tab)
 ├── CONTRIBUTING.md / .ru.md       # Contribution guide
@@ -391,11 +425,13 @@ dev-workstation-maintenance/
 │   ├── ISSUE_TEMPLATE/            # bug / feature + config
 │   └── workflows/validate.yml     # CI on Windows (PS 5.1 & 7), Linux, and macOS
 ├── maintain-dev-workstation.cmd   # Main maintenance script
+├── audit-workspace.ps1            # Workspace audit entry point
 ├── clean_disk.cmd                 # Disk cleanup launcher
 ├── clean_disk.ps1                 # Cleanup orchestrator (PowerShell)
 ├── install-openclaw.cmd           # Official OpenClaw installer
 ├── register-scheduled-task.cmd    # Scheduled task registration
 ├── config/
+│   ├── audit-tools.list           # Command and skill inventory
 │   ├── project.ini                # Shared settings (language, version, winget scope)
 │   ├── packages.list              # winget packages (base dev stack)
 │   ├── optional.ini               # Optional service flags
@@ -405,6 +441,8 @@ dev-workstation-maintenance/
 │   ├── cleanup.list               # Cleanup targets (tier / scope / path)
 │   └── secrets.env.example        # Secrets template
 ├── lib/
+│   ├── audit-tools.ps1            # Command, wrapper and skill discovery
+│   ├── workspace-audit.ps1        # Git and ECC checks, report aggregation
 │   ├── i18n.ps1                   # Localization core (PowerShell)
 │   ├── i18n-data.ps1              # ru / en strings
 │   ├── i18n-export.ps1            # Export I18N_* for CMD (+ apply script)
@@ -417,6 +455,7 @@ dev-workstation-maintenance/
 │   ├── cleanup-system.ps1         # cleanmgr, Recycle Bin, system paths
 │   └── cleanup-i18n.ps1           # Compatibility wrapper → i18n.ps1
 ├── tests/
+│   ├── audit.ps1                  # Disposable checkout and audit tests
 │   └── validate.ps1               # Syntax, encoding, schema, i18n, cleanup, and CLI checks
 └── logs/                          # Logs (gitignored: /logs/)
 ```

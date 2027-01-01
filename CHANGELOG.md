@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Read-only `--audit` for one checkout or a directory of repositories, with local Git tracking and conflict status, configurable command and skill checks, and optional ECC documentation checks via `--docs`
+- English and Russian summaries, versioned JSON output, `--strict` handling of warnings and isolated workspace tests in both PowerShell hosts
 - `.editorconfig` and expanded `.gitattributes` for consistent line endings and encodings across platforms
 - `--dry-run`, `--language`, and `--help` / `-h` / `/?` support for `register-scheduled-task.cmd`
 - Comprehensive validation coverage in `tests/validate.ps1`: UTF-8 BOM check for non-ASCII PowerShell scripts, localization placeholder parity, config shell-safety validation, cleanup unit tests, full CMD i18n round-trip checks, and CLI security/integration tests
@@ -16,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Bumped the development version to `1.3.0`
 - PATH refresh in `maintain-dev-workstation.cmd` now deduplicates entries and expands environment variables safely without `call set` re-parsing or 8191-character overflow
 - `winget` up-to-date and already-installed exit codes (`-1978335189`, `-1978335135`) are recognized as clean successes without spurious scope-fallback retries
 - Python/pip maintenance checks pip module availability, invokes the resolved Python executable directly, and parses outdated packages via `--format=freeze` with safe package-name filtering
@@ -26,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- CMD localization validation now preserves exclamation marks in the temporary output path
 - `--openclaw-npm` CLI flag is no longer overwritten by `OPENCLAW_INSTALL_METHOD` in `config/optional.ini`
 - CMD i18n export no longer doubles `"` quotes or breaks on messages containing quotes and pipes (`openclaw.dry_full`, `register.created`, `register.run_manual`)
 - `!TASK_NAME!` in `register-scheduled-task.cmd` and `!RC!` in `install-openclaw.cmd` now expand properly instead of printing literal placeholders

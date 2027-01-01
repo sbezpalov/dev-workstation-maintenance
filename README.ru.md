@@ -1,6 +1,6 @@
 # Dev Workstation Maintenance
 
-[![Version](https://img.shields.io/badge/version-1.2.0-blue.svg)](VERSION)
+[![Version](https://img.shields.io/badge/version-1.3.0-blue.svg)](VERSION)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 [English](README.md) · **Русский**
@@ -15,7 +15,7 @@ Python нужен для IDE и AI-инструментов (Cursor, Antigravity
 
 Интерфейс скриптов локализован: **английский** (по умолчанию) и **русский** (`en` / `ru`). Опция `auto` следует языку интерфейса Windows.
 
-Текущая версия проекта: **1.2.0** (файл [`VERSION`](VERSION), также `VERSION` в `config/project.ini`).
+Текущая версия проекта: **1.3.0** (файл [`VERSION`](VERSION), также `VERSION` в `config/project.ini`).
 
 Лицензия: **MIT** — см. [LICENSE](LICENSE).
 
@@ -23,6 +23,7 @@ Python нужен для IDE и AI-инструментов (Cursor, Antigravity
 
 ### Обслуживание (`maintain-dev-workstation.cmd`)
 
+- [Аудит репозиториев и локальных инструментов](#аудит-репозиториев-и-локальных-инструментов) по флагу `--audit`, с дополнительной проверкой документации через ECC
 - Последовательная обработка пакетов через `winget` (без блокировки MSI)
 - По умолчанию установка **на компьютер** (`--scope machine`, все пользователи); см. `WINGET_SCOPE` в `config/project.ini`
 - Три режима в `packages.list`: `upgrade` / `install` / `ensure` (внешние установки Python/PHP не дублируются)
@@ -56,7 +57,8 @@ Python нужен для IDE и AI-инструментов (Cursor, Antigravity
 ## Требования
 
 - Windows 11 (или Windows 10 с [App Installer](https://apps.microsoft.com/detail/9NBLGGH4NNS1))
-- `winget` в PATH
+- Для аудита достаточно PowerShell 5.1+ и Git в PATH. Для проверки документации нужны также Python 3 и установленный навык ECC `docs-governance`
+- Для обновления пакетов нужен `winget` в PATH
 - Для `WINGET_SCOPE=machine` (по умолчанию): запуск **от имени администратора** — иначе часть пакетов уйдёт в fallback без `--scope`
 - Для pip-блока: Python через `py` (Install Manager) или реальный `python` в PATH (не Store-заглушка); при отсутствии — `ensure` поставит `Python.Python.3.14`
 - Для npm-блока: Node.js
@@ -68,6 +70,9 @@ Python нужен для IDE и AI-инструментов (Cursor, Antigravity
 ```cmd
 git clone https://github.com/sbezpalov/dev-workstation-maintenance.git
 cd dev-workstation-maintenance
+
+:: Проверить соседние репозитории и локальные инструменты
+maintain-dev-workstation.cmd --audit --language ru
 
 :: Просмотр без изменений
 maintain-dev-workstation.cmd --dry-run
@@ -90,6 +95,11 @@ maintain-dev-workstation.cmd [options]
 | Флаг | Описание |
 |------|----------|
 | `--dry-run` | Показать план без изменений |
+| `--audit` | Только проверка репозиториев и локальных инструментов |
+| `--root DIR` | Для аудита выбрать один репозиторий или папку с проектами |
+| `--docs` | Включить полную детерминированную проверку ECC в аудит |
+| `--json` | Вывести результат аудита в JSON |
+| `--strict` | Возвращать код 1 и при предупреждениях аудита |
 | `--skip-winget` | Пропустить обновления winget |
 | `--skip-pip` | Пропустить pip upgrade / check |
 | `--skip-npm` | Пропустить npm update / doctor |
@@ -121,6 +131,30 @@ maintain-dev-workstation.cmd [options]
 | `--language en\|ru\|auto` | Язык интерфейса (по умолчанию: `en`) |
 | `--scope machine\|user\|auto` | Область winget: на компьютер / на пользователя / как решит winget (по умолчанию: `machine`) |
 | `--help` | Справка |
+
+### Аудит репозиториев и локальных инструментов
+
+`--audit` работает без прав администратора. Он не запускает обновления и очистку, не делает `fetch` и не создаёт журнал обслуживания. Флаги установки и обновления с ним несовместимы.
+
+```cmd
+maintain-dev-workstation.cmd --audit --root . --language ru
+maintain-dev-workstation.cmd --audit --root "D:\Мои проекты" --docs --language ru
+maintain-dev-workstation.cmd --audit --docs --strict --json > "%TEMP%\workspace-audit.json"
+```
+
+По умолчанию проверяется родительская папка этого инструмента. Если у выбранной папки есть `.git`, проверяется только она. Иначе поиск охватывает непосредственные дочерние каталоги с файлом или папкой `.git`, включая связанные рабочие деревья. Ссылки и junction среди дочерних папок попадают в `skippedDirectories`. Пустая выборка даёт код 1.
+
+- **Git.** Значения `+N -M` показывают опережение и отставание от локальной копии upstream. Данные актуальны на момент последней синхронизации. Отставание даёт предупреждение, конфликт или недоступный репозиторий — ошибку. Локальные изменения, отсутствие upstream или README показаны для сведения. Состояние вложенных подмодулей не проверяется. Если у отслеживаемых файлов задан атрибут `filter`, аудит пропускает `git status` и выдаёт предупреждение. В этом случае `dirty` равно `null`.
+- **Инструменты.** В [списке инструментов](config/audit-tools.list) каждая строка задаёт обязательность, тип и имя, например `optional|command|graphify` или `required|skill|repo-tidy`. Команды ищутся в PATH, файлы `SKILL.md` — в каталогах навыков `.agents` и `.codex` текущего пользователя. Для простых обёрток CMD проверяется также путь к целевому файлу. Аудит не запускает команды из списка и не проверяет их версии. Отсутствие обязательного инструмента считается ошибкой, необязательного — предупреждением. Git и Python уже учтены скриптом.
+- **Документация.** С `--docs` нужны `python` или `python3` в PATH и доверенный `docs-governance/scripts/audit-docs.py` из каталога навыков пользователя. ECC получает `--scope full` и сам применяет профиль рабочей области. Сообщения INFO о необязательных документах не влияют на результат. Предупреждения и ошибки сгруппированы по разделам. Сбой, пропуск или истечение времени ожидания ECC приводят к коду 1. Для просмотра деталей запустите установленный скрипт ECC с `--root` нужного проекта. Проверка ссылок и структуры не подтверждает смысловую актуальность текста.
+
+JSON по схеме версии 1 содержит версию инструмента `toolVersion`, время запуска `startedAtUtc` и результаты в массивах `tools` и `repositories`. В `summary` поля `dirty`, `ahead`, `behind` и `conflicts` считают репозитории. Поля `warnings` и `errors` считают объекты по наивысшей серьёзности, а `docsWarnings` и `docsErrors` — замечания ECC. Поле `docsChecked` показывает число завершённых проверок ECC. Код в `exitCode` совпадает с кодом процесса. Отчёт содержит локальный путь, имена проектов и веток. Перед отправкой проверьте его содержимое.
+
+Для собственного списка можно запустить [скрипт PowerShell](audit-workspace.ps1) напрямую.
+
+```powershell
+./audit-workspace.ps1 -Root . -ToolsFile ./config/audit-tools.list -Docs -Strict -Json
+```
 
 ### Очистка диска
 
@@ -203,7 +237,7 @@ clean_disk.cmd --language ru -DryRun
 LANGUAGE=en
 
 # SemVer (also in root VERSION file)
-VERSION=1.2.0
+VERSION=1.3.0
 
 # winget: machine | user | auto
 # machine = на компьютер / всех пользователей (по умолчанию; обычно нужен Administrator)
@@ -369,16 +403,16 @@ register-scheduled-task.cmd
 
 | Код | Значение |
 |-----|----------|
-| `0` | Завершено без критических ошибок и сбоев пакетов |
-| `1` | Не выполнены предварительные условия, ошибка локализации, отмена UAC или сбой одной из операций обслуживания |
-| `2` | Недопустимый аргумент CLI, значение опции или параметр конфигурации |
+| `0` | Успех. При аудите допустимы предупреждения без `--strict` |
+| `1` | Не выполнены предварительные условия, ошибка локализации, отмена UAC, сбой обслуживания, ошибка аудита или предупреждение с `--strict` |
+| `2` | Недопустимый аргумент, корневая папка или конфигурация |
 
 ## Структура проекта
 
 ```
 dev-workstation-maintenance/
 ├── LICENSE                        # MIT
-├── VERSION                        # SemVer проекта (сейчас 1.2.0)
+├── VERSION                        # SemVer проекта (сейчас 1.3.0)
 ├── CHANGELOG.md                   # История изменений (Keep a Changelog)
 ├── SECURITY.md / SECURITY.ru.md   # Политика безопасности (вкладка Security)
 ├── CONTRIBUTING.md / .ru.md       # Как участвовать в проекте
@@ -391,11 +425,13 @@ dev-workstation-maintenance/
 │   ├── ISSUE_TEMPLATE/            # bug / feature + config
 │   └── workflows/validate.yml     # CI на Windows (PS 5.1 и 7), Linux и macOS
 ├── maintain-dev-workstation.cmd   # Главный скрипт обслуживания
+├── audit-workspace.ps1            # Аудит проектов и инструментов
 ├── clean_disk.cmd                 # Лаунчер очистки диска
 ├── clean_disk.ps1                 # Оркестратор очистки (PowerShell)
 ├── install-openclaw.cmd           # Официальный установщик OpenClaw
 ├── register-scheduled-task.cmd    # Регистрация задачи в планировщике
 ├── config/
+│   ├── audit-tools.list           # Команды и навыки для проверки
 │   ├── project.ini                # Общие настройки (язык, версия, winget scope)
 │   ├── packages.list              # Пакеты winget (базовый dev-стек)
 │   ├── optional.ini               # Флаги опциональных сервисов
@@ -405,6 +441,8 @@ dev-workstation-maintenance/
 │   ├── cleanup.list               # Цели очистки (tier / scope / path)
 │   └── secrets.env.example        # Шаблон секретов
 ├── lib/
+│   ├── audit-tools.ps1            # Поиск команд, обёрток и навыков
+│   ├── workspace-audit.ps1        # Проверки Git и ECC, сводка
 │   ├── i18n.ps1                   # Ядро локализации (PowerShell)
 │   ├── i18n-data.ps1              # Строки ru / en
 │   ├── i18n-export.ps1            # Экспорт I18N_* для CMD (+ apply-скрипт)
@@ -417,6 +455,7 @@ dev-workstation-maintenance/
 │   ├── cleanup-system.ps1         # cleanmgr, корзина, системные пути
 │   └── cleanup-i18n.ps1           # Обёртка совместимости → i18n.ps1
 ├── tests/
+│   ├── audit.ps1                  # Проверки на временных репозиториях
 │   └── validate.ps1               # Проверки синтаксиса, кодировки, схем, i18n, очистки и CLI
 └── logs/                          # Журналы (игнорируется git: /logs/)
 ```

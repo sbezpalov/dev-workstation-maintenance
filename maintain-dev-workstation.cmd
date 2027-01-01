@@ -18,17 +18,23 @@ set "LOG_DIR=%SCRIPT_DIR%logs"
 set "WINGET_SCOPE=machine"
 set "WINGET_SCOPE_CLI=0"
 set "WINGET_SCOPE_ARGS="
-set "PROJECT_VERSION=1.2.0"
+set "PROJECT_VERSION=1.3.0"
 set "TIMESTAMP="
 set "LOG_FILE="
 
 if exist "%VERSION_FILE%" (
     set /p PROJECT_VERSION=<"%VERSION_FILE%"
 )
-if not defined PROJECT_VERSION set "PROJECT_VERSION=1.2.0"
+if not defined PROJECT_VERSION set "PROJECT_VERSION=1.3.0"
 
 set "SHOW_HELP=0"
 set "DRY_RUN=0"
+set "AUDIT_MODE="
+set "AUDIT_ROOT="
+set "AUDIT_DOCS="
+set "AUDIT_JSON="
+set "AUDIT_STRICT="
+set "MAINTENANCE_ONLY="
 set "SKIP_NPM=0"
 set "SKIP_PIP=0"
 set "SKIP_WINGET=0"
@@ -65,6 +71,29 @@ if /i "!ARG!"=="--dry-run" (
     set "DRY_RUN=1"
     goto :continue_args
 )
+if /i "!ARG!"=="--audit" (
+    set "AUDIT_MODE=1"
+    goto :continue_args
+)
+if /i "!ARG!"=="--root" goto :read_audit_root
+if /i "!ARG!"=="--docs" (
+    set "AUDIT_DOCS= -Docs"
+    goto :continue_args
+)
+if /i "!ARG!"=="--json" (
+    set "AUDIT_JSON= -Json"
+    goto :continue_args
+)
+if /i "!ARG!"=="--strict" (
+    set "AUDIT_STRICT= -Strict"
+    goto :continue_args
+)
+if /i "!ARG!"=="--language" goto :read_language
+if /i "!ARG:~0,11!"=="--language=" (
+    set "PROJECT_LANGUAGE=!ARG:~11!"
+    goto :continue_args
+)
+set "MAINTENANCE_ONLY=1"
 if /i "!ARG!"=="--skip-npm" (
     set "SKIP_NPM=1"
     goto :continue_args
@@ -180,19 +209,6 @@ if /i "!ARG!"=="--openclaw-npm" (
 )
 if /i "!ARG!"=="--openrouter-key" goto :read_openrouter_key
 if /i "!ARG:~0,17!"=="--openrouter-key=" goto :read_openrouter_key_eq
-if /i "!ARG!"=="--language" (
-    if "%~2"=="" (
-        set "ARG_ERROR=--language requires a value"
-        goto :args_done
-    )
-    shift
-    set "PROJECT_LANGUAGE=%~2"
-    goto :continue_args
-)
-if /i "!ARG:~0,11!"=="--language=" (
-    set "PROJECT_LANGUAGE=!ARG:~11!"
-    goto :continue_args
-)
 if /i "!ARG!"=="--scope" (
     if "%~2"=="" (
         set "ARG_ERROR=--scope requires a value"
@@ -211,6 +227,31 @@ if /i "!ARG:~0,8!"=="--scope=" (
 
 set "ARG_ERROR=Unknown option: !ARG!"
 goto :args_done
+
+:read_language
+if "%~2"=="" (
+    set "ARG_ERROR=--language requires a value"
+    goto :args_done
+)
+set "PROJECT_LANGUAGE=%~2"
+shift
+goto :continue_args
+
+:read_audit_root
+if defined AUDIT_ROOT (
+    set "ARG_ERROR=Duplicate --root"
+    goto :args_done
+)
+:: Preserve literal exclamation marks and never re-parse the path with CALL.
+setlocal DisableDelayedExpansion
+set "AUDIT_ROOT=%~2"
+setlocal EnableDelayedExpansion
+if not defined AUDIT_ROOT set "ARG_ERROR=--root requires a directory"
+if "!AUDIT_ROOT:~0,2!"=="--" set "ARG_ERROR=--root requires a directory"
+if defined ARG_ERROR goto :args_done
+if "!AUDIT_ROOT:~-1!"=="\" set "AUDIT_ROOT=!AUDIT_ROOT!."
+shift
+goto :continue_args
 
 :read_openrouter_key
 if "%~2"=="" (
@@ -257,6 +298,10 @@ shift
 goto :parse_args
 
 :args_done
+set "AUDIT_FLAGS=!AUDIT_DOCS!!AUDIT_JSON!!AUDIT_STRICT!"
+if not defined AUDIT_MODE if defined AUDIT_FLAGS set "ARG_ERROR=--docs, --json and --strict require --audit"
+if not defined AUDIT_MODE if defined AUDIT_ROOT set "ARG_ERROR=--root requires --audit"
+if defined AUDIT_MODE if defined MAINTENANCE_ONLY set "ARG_ERROR=--audit cannot be combined with maintenance options"
 if defined PROJECT_LANGUAGE (
     set "LANGUAGE_VALID=0"
     for %%L in (en ru auto) do if /i "!PROJECT_LANGUAGE!"=="%%L" set "LANGUAGE_VALID=1"
@@ -266,6 +311,14 @@ if defined PROJECT_LANGUAGE (
 if defined ARG_ERROR (
     echo([error] !ARG_ERROR!
     exit /b 2
+)
+
+:: Isolate the read-only path before logging, package configuration and UAC.
+if defined AUDIT_MODE if "!SHOW_HELP!"=="0" (
+    if not defined AUDIT_ROOT set "AUDIT_ROOT=!SCRIPT_DIR!.."
+    if defined PROJECT_LANGUAGE set "AUDIT_FLAGS=!AUDIT_FLAGS! -Language !PROJECT_LANGUAGE!"
+    "!SystemRoot!\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "!SCRIPT_DIR!audit-workspace.ps1" -Root "!AUDIT_ROOT!" !AUDIT_FLAGS!
+    exit /b !ERRORLEVEL!
 )
 
 call "%SCRIPT_DIR%lib\i18n.cmd" init
@@ -315,6 +368,11 @@ echo.
 echo !I18N_maintain_usage_title!
 echo.
 echo !I18N_maintain_usage_opt_dry_run!
+echo !I18N_maintain_usage_opt_audit!
+echo !I18N_maintain_usage_opt_root!
+echo !I18N_maintain_usage_opt_docs!
+echo !I18N_maintain_usage_opt_json!
+echo !I18N_maintain_usage_opt_strict!
 echo !I18N_maintain_usage_opt_skip_npm!
 echo !I18N_maintain_usage_opt_skip_pip!
 echo !I18N_maintain_usage_opt_skip_winget!

@@ -1,0 +1,32 @@
+# Local inventory only. These entries are never executed.
+# required|optional  /  command|skill  /  name (separated by pipes)
+# Git is always required. --docs also requires Python and ECC audit-docs.py.
+optional|command|node
+optional|command|pwsh
+optional|command|local-tools
+optional|command|maintain-workstation
+optional|command|clean-disk
+optional|command|ecc
+optional|command|graphify
+optional|command|graphify-mcp
+optional|command|init-ai-tooling
+optional|command|init-repo-bootstrap
+optional|command|sync-ai-templates
+optional|command|aio-lint
+optional|command|impeccable
+optional|command|cyberchef
+optional|command|ghidra
+optional|command|ghidra-headless
+optional|command|mosdns-kit
+optional|skill|local-project-tools
+optional|skill|workstation-maintenance
+optional|skill|docs-governance
+optional|skill|verification-loop
+optional|skill|graphify
+optional|skill|gstack
+optional|skill|repo-tidy
+optional|skill|impeccable
+optional|skill|design-taste-frontend
+optional|skill|emil-design-eng
+optional|skill|cyberchef
+optional|skill|ghidra

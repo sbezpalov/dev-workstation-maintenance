@@ -301,6 +301,7 @@ if ($env:OS -eq 'Windows_NT' -and $env:ComSpec) {
                 "set `"SCRIPT_DIR=$repoRoot\`"",
                 "set `"PROJECT_LANGUAGE=$lang`"",
                 'call "%SCRIPT_DIR%lib\i18n.cmd" init || exit /b 1',
+                'setlocal DisableDelayedExpansion',
                 "set I18N_ > `"$probeOut`""
             ) -join "`r`n"
             [System.IO.File]::WriteAllText($probeCmd, $probeScript, $utf8NoBom)
@@ -334,6 +335,9 @@ if ($env:OS -eq 'Windows_NT' -and $env:ComSpec) {
     $mainHelpText = $mainHelp -join "`n"
     Assert-ProjectCondition ($mainHelpText.Contains('--language en|ru|auto')) 'Main help has an invalid language option'
     Assert-ProjectCondition ($mainHelpText.Contains('--with-deepseek-harness')) 'Main help is missing DeepSeek Harness'
+    foreach ($auditFlag in '--audit','--root','--docs','--strict','--json') {
+        Assert-ProjectCondition ($mainHelpText.Contains($auditFlag)) "Main help is missing $auditFlag"
+    }
     Assert-ProjectCondition (-not $mainHelpText.Contains('^^|')) 'Main help contains leaked caret escaping'
     Assert-ProjectCondition (-not $mainHelpText.Contains('""')) 'Main help contains doubled quotes'
 
@@ -407,6 +411,9 @@ if ($env:OS -eq 'Windows_NT' -and $env:ComSpec) {
     & $registerScript --language 'en&echo INJECTED' 2>&1 | Out-Null
     Assert-ProjectCondition ($LASTEXITCODE -eq 2) "register-scheduled-task.cmd injection language should exit 2 (got $LASTEXITCODE)"
 }
+
+Write-Host '[validate] Read-only workspace audit'
+& (Get-RepoPath 'tests/audit.ps1')
 
 if ($failures.Count -gt 0) {
     Write-Host ''
