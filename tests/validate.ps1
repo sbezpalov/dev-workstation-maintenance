@@ -91,6 +91,12 @@ Get-ChildItem -LiteralPath $repoRoot -Recurse -Filter '*.cmd' | ForEach-Object {
     Assert-ProjectCondition (-not [regex]::IsMatch($batchText, '(?<!\r)\n')) "CMD file must use CRLF line endings: $($_.FullName)"
 }
 
+if (Test-Path -LiteralPath (Get-RepoPath '.git')) {
+    Write-Information '[validate] Public Git index' -InformationAction Continue
+    . (Get-RepoPath 'tests/public-index.ps1')
+    Assert-ProjectCondition (Test-PublicIndex $repoRoot) 'Check staged files for private data or local reports and verify Git is available. See SECURITY.md.'
+}
+
 Write-Host '[validate] Version consistency'
 $version = (Get-Content -LiteralPath (Get-RepoPath 'VERSION') -Raw).Trim()
 $projectSettings = Get-IniSettings (Get-RepoPath 'config/project.ini')
@@ -335,7 +341,7 @@ if ($env:OS -eq 'Windows_NT' -and $env:ComSpec) {
     $mainHelpText = $mainHelp -join "`n"
     Assert-ProjectCondition ($mainHelpText.Contains('--language en|ru|auto')) 'Main help has an invalid language option'
     Assert-ProjectCondition ($mainHelpText.Contains('--with-deepseek-harness')) 'Main help is missing DeepSeek Harness'
-    foreach ($auditFlag in '--audit','--root','--docs','--strict','--json','--fetch','--check-tools') {
+    foreach ($auditFlag in '--audit','--root','--docs','--strict','--json','--fetch','--check-remotes','--check-tools') {
         Assert-ProjectCondition ($mainHelpText.Contains($auditFlag)) "Main help is missing $auditFlag"
     }
     Assert-ProjectCondition (-not $mainHelpText.Contains('^^|')) 'Main help contains leaked caret escaping'

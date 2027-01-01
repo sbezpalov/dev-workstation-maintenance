@@ -1,6 +1,6 @@
 # Dev Workstation Maintenance
 
-[![Version](https://img.shields.io/badge/version-1.4.0-blue.svg)](VERSION)
+[![Version](https://img.shields.io/badge/version-1.5.0-blue.svg)](VERSION)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 [English](README.md) · **Русский**
@@ -15,7 +15,7 @@ Python нужен для IDE и AI-инструментов (Cursor, Antigravity
 
 Интерфейс скриптов локализован: **английский** (по умолчанию) и **русский** (`en` / `ru`). Опция `auto` следует языку интерфейса Windows.
 
-Текущая версия проекта: **1.4.0** (файл [`VERSION`](VERSION), также `VERSION` в `config/project.ini`).
+Текущая версия проекта: **1.5.0** (файл [`VERSION`](VERSION), также `VERSION` в `config/project.ini`).
 
 Лицензия: **MIT** — см. [LICENSE](LICENSE).
 
@@ -97,6 +97,7 @@ maintain-dev-workstation.cmd [options]
 | `--dry-run` | Показать план без изменений |
 | `--audit` | Только проверка репозиториев и локальных инструментов |
 | `--fetch` | Перед сравнением обновить локальную ссылку на отслеживаемую удалённую ветку |
+| `--check-remotes` | Проверить все remote, сверить локальные ветки и ссылки на удалённые ветки с сервером |
 | `--check-tools` | Проверить версии, запуск известных команд и описание навыков |
 | `--root DIR` | Для аудита выбрать один репозиторий или папку с проектами |
 | `--docs` | Включить полную детерминированную проверку ECC в аудит |
@@ -141,8 +142,9 @@ maintain-dev-workstation.cmd [options]
 ```cmd
 maintain-dev-workstation.cmd --audit --root . --language ru
 maintain-dev-workstation.cmd --audit --root "D:\Мои проекты" --docs --language ru
-maintain-dev-workstation.cmd --audit --fetch --check-tools --dry-run --language ru
-maintain-dev-workstation.cmd --audit --fetch --check-tools --docs --strict --json > "%TEMP%\workspace-audit.json"
+maintain-dev-workstation.cmd --audit --root . --check-remotes --language ru
+maintain-dev-workstation.cmd --audit --fetch --check-remotes --check-tools --dry-run --language ru
+maintain-dev-workstation.cmd --audit --fetch --check-remotes --check-tools --docs --strict --json > "%TEMP%\workspace-audit.json"
 ```
 
 По умолчанию проверяется родительская папка этого инструмента. Если у выбранной папки есть `.git`, проверяется только она. Иначе поиск охватывает непосредственные дочерние каталоги с файлом или папкой `.git`, включая связанные рабочие деревья. Ссылки и junction среди дочерних папок попадают в `skippedDirectories`. Пустая выборка даёт код 1.
@@ -159,6 +161,22 @@ JSON по схеме версии 1 содержит версию инструм
 
 Если ветка не отслеживает удалённую, проверка пропускается с предупреждением. При сбое `git.fetch` сообщает статус, `git.fetchReason` при наличии уточняет причину. Значения `ahead` и `behind` становятся `null`. Остальные репозитории проверяются дальше. Сводка разделяет `fetched`, `fetchFailed` и `fetchSkipped`. Настройте доступ к серверу в Git заранее, аудит не запрашивает пароль.
 
+#### Проверка всех remote и веток
+
+`--check-remotes` [проверяет каждый remote](lib/audit-remotes.ps1) только на чтение, даже если его не использует ни одна локальная ветка. Git запрашивает первый действующий адрес получения через `git ls-remote --symref` с лимитом ожидания 60 секунд. Аудит сверяет имена веток и полные хеши коммитов. Отдельные адреса отправки отмечаются в отчёте без подключения к ним и без проверки прав записи. С флагом `--fetch` сначала обновится upstream текущей ветки. Остальные ссылки сохранятся.
+
+| Результат в `git.remoteCheck.remotes[]` | Что проверить |
+|---|---|
+| `failed` или `timeout` в поле `status` | Посмотрите причину в `reason`, если она известна. Перенаправление, сбой авторизации или недоступность дополнительного remote считаются ошибкой. Для недоступного сервера число веток равно `null` |
+| `changed` | Локальная ссылка и сервер указывают на разные коммиты. Перед обновлением сравните историю |
+| `missing` или `stale` | Локально отсутствует ожидаемая ссылка или сервер не показал ранее известную ветку. Перед удалением проверьте права доступа |
+| `headMismatch`, `duplicateOf` или несколько адресов получения | Проверьте локальный указатель на ветку по умолчанию и настройки remote |
+| `excluded` | Число веток за пределами refspec. Поддерживаются точные имена, шаблоны и исключения с сохранением имён веток. Для других схем выдаётся предупреждение `mapping` |
+
+Расхождения, дубли адресов и отсутствие remote дают предупреждение. Флаг `--strict` возвращает код 1 и при предупреждениях. В консоли выводится до пяти имён на каждый тип расхождения. В JSON доступны полные списки, результаты по локальным веткам в `git.remoteCheck.branches[]` и сводка в `summary.remoteChecks`.
+
+Для сравнения с upstream используется коммит, указанный сервером. Если его нет локально, счётчики остаются `null`. Для ветки без upstream статус `contained` означает, что её история уже входит в опубликованную ветку. При отсутствии подтверждения выводится `untracked`. Оба статуса информационные. Поля `summary.ahead` и `summary.behind` по-прежнему считают репозитории по текущей ветке.
+
 #### Проверка инструментов
 
 `--check-tools` выполняет короткие проверки из [встроенного списка](lib/audit-probes.ps1). В [каталоге инструментов](config/audit-tools.list) указываются обязательность, тип, имя и при необходимости минимальная версия, например `optional|command|node|22.0.0` или `required|skill|repo-tidy`. Допустимы от двух до четырёх числовых компонентов. Строки каталога не выполняются как команды. Проверка не запрашивает новейшие версии в интернете.
@@ -172,10 +190,10 @@ JSON по схеме версии 1 содержит версию инструм
 
 В JSON поле `status` инструмента описывает его наличие, а `check.status` — результат проверки. Если нет номера версии, `check.revision` может содержать сокращённый SHA-256 файла. Отпечаток не подтверждает соответствие минимуму. Отсутствие, сбой, версия ниже минимума или невозможность проверки дают ошибку для `required` и предупреждение для `optional`. Счётчики `probesPassed`, `probesFailed`, `probesSkipped` и `versions` приведены в сводке.
 
-С `--dry-run` аудит показывает план для `--fetch` и `--check-tools`. Локальные проверки Git и явно запрошенная проверка ECC продолжают работать. Для собственного списка запустите [скрипт PowerShell](audit-workspace.ps1) напрямую.
+С `--dry-run` аудит показывает план для `--fetch`, `--check-remotes` и `--check-tools` без подключения к серверам и запуска проверяемых инструментов. Локальные проверки Git и явно запрошенная проверка ECC продолжают работать. Для собственного списка запустите [скрипт PowerShell](audit-workspace.ps1) напрямую.
 
 ```powershell
-./audit-workspace.ps1 -Root . -ToolsFile ./config/audit-tools.list -Fetch -CheckTools -Docs -Strict -Json
+./audit-workspace.ps1 -Root . -ToolsFile ./config/audit-tools.list -Fetch -CheckRemotes -CheckTools -Docs -Strict -Json
 ```
 
 ### Очистка диска
@@ -259,7 +277,7 @@ clean_disk.cmd --language ru -DryRun
 LANGUAGE=en
 
 # SemVer (also in root VERSION file)
-VERSION=1.4.0
+VERSION=1.5.0
 
 # winget: machine | user | auto
 # machine = на компьютер / всех пользователей (по умолчанию; обычно нужен Administrator)
@@ -434,7 +452,7 @@ register-scheduled-task.cmd
 ```
 dev-workstation-maintenance/
 ├── LICENSE                        # MIT
-├── VERSION                        # SemVer проекта (сейчас 1.4.0)
+├── VERSION                        # SemVer проекта (сейчас 1.5.0)
 ├── CHANGELOG.md                   # История изменений (Keep a Changelog)
 ├── SECURITY.md / SECURITY.ru.md   # Политика безопасности (вкладка Security)
 ├── CONTRIBUTING.md / .ru.md       # Как участвовать в проекте
@@ -465,6 +483,7 @@ dev-workstation-maintenance/
 ├── lib/
 │   ├── audit-tools.ps1            # Поиск команд, обёрток и навыков
 │   ├── audit-probes.ps1           # Правила проверки версий и запуска
+│   ├── audit-remotes.ps1          # Сверка remote и веток только на чтение
 │   ├── workspace-audit.ps1        # Проверки Git и ECC, сводка
 │   ├── i18n.ps1                   # Ядро локализации (PowerShell)
 │   ├── i18n-data.ps1              # Строки ru / en
@@ -480,7 +499,10 @@ dev-workstation-maintenance/
 ├── tests/
 │   ├── audit.ps1                  # Проверки на временных репозиториях
 │   ├── audit-fetch.ps1            # Локальная проверка git fetch
+│   ├── audit-remotes.ps1          # Проверки remote и веток без сети
 │   ├── audit-probes.ps1           # Проверки инструментов и версий
+│   ├── privacy.ps1                # Проверки на вымышленных данных
+│   ├── public-index.ps1           # Проверка файлов в индексе Git
 │   └── validate.ps1               # Проверки синтаксиса, кодировки, схем, i18n, очистки и CLI
 └── logs/                          # Журналы (игнорируется git: /logs/)
 ```
@@ -498,7 +520,7 @@ dev-workstation-maintenance/
 
 ## Проверка проекта
 
-Запустите проверки через встроенный Windows PowerShell 5.1 или PowerShell 7:
+После добавления файлов в индекс запустите проверки через Windows PowerShell 5.1 или PowerShell 7. В Git-репозитории валидация ищет [признаки приватных данных](SECURITY.ru.md#аудит-рабочей-области) в индексе без вывода совпадений. Сохраняйте отчёты вне репозитория. Git игнорирует файлы `workspace-audit*.json`, `workspace-audit*.csv` и каталог `audit-results/`.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\validate.ps1

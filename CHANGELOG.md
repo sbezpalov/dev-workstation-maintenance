@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Local `--audit` for one checkout or a directory of repositories, with Git tracking and conflict status, configurable command and skill checks, and optional ECC documentation checks via `--docs`
 - Optional `--fetch` to refresh only the current branch's remote-tracking ref with non-interactive authentication, explicit failure categories and no changes to local branches, working files or the index
+- Optional `--check-remotes` to verify every remote, compare advertised branches with tracking refs and check all local branches, including branches without an upstream. Reports flag duplicate URLs, separate push destinations, stale refs and default branch drift without exposing connection details.
+- Offline tests for secondary remote failures, partial fetch mappings, local history already published on another branch and redaction in JSON and localized reports
+- Ignore local audit reports and common credential files. Validation checks the Git index for private data patterns and renamed workspace reports without printing matches.
 - Optional `--check-tools` for CLI and skill health, installed versions, minimum versions and file fingerprints. Both new options support `--dry-run` and structured JSON results
 - Offline Git bundle tests for preserving staged, unstaged and untracked changes, plus tests for probe output, unknown commands, skill metadata, version comparisons and engine checksums
 - English and Russian summaries, versioned JSON output, `--strict` handling of warnings and isolated workspace tests in both PowerShell hosts
@@ -21,7 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Bumped the development version to `1.4.0`
+- Bumped the development version to `1.5.0`
 - PATH refresh in `maintain-dev-workstation.cmd` now deduplicates entries and expands environment variables safely without `call set` re-parsing or 8191-character overflow
 - `winget` up-to-date and already-installed exit codes (`-1978335189`, `-1978335135`) are recognized as clean successes without spurious scope-fallback retries
 - Python/pip maintenance checks pip module availability, invokes the resolved Python executable directly, and parses outdated packages via `--format=freeze` with safe package-name filtering

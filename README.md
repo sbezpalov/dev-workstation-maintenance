@@ -1,6 +1,6 @@
 # Dev Workstation Maintenance
 
-[![Version](https://img.shields.io/badge/version-1.4.0-blue.svg)](VERSION)
+[![Version](https://img.shields.io/badge/version-1.5.0-blue.svg)](VERSION)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 **English** · [Русский](README.ru.md)
@@ -15,7 +15,7 @@ Python is required for IDEs and AI tools (Cursor, Antigravity, Claude Code, Chat
 
 Script UI is localized: **English** (default) and **Russian** (`en` / `ru`). Optional `auto` follows the Windows UI language.
 
-Current project version: **1.4.0** (see [`VERSION`](VERSION); also `VERSION` in `config/project.ini`).
+Current project version: **1.5.0** (see [`VERSION`](VERSION); also `VERSION` in `config/project.ini`).
 
 License: **MIT** — see [LICENSE](LICENSE).
 
@@ -97,6 +97,7 @@ maintain-dev-workstation.cmd [options]
 | `--dry-run` | Show plan without applying changes |
 | `--audit` | Only check local repositories and tools |
 | `--fetch` | Refresh the tracked remote branch before comparing commits |
+| `--check-remotes` | Check every configured remote and compare local branches and tracking refs with the server |
 | `--check-tools` | Check versions, run known CLI probes and validate skill metadata |
 | `--root DIR` | Audit one checkout or a directory of projects |
 | `--docs` | Include the full deterministic ECC documentation audit |
@@ -141,8 +142,9 @@ Run `--audit` as a regular user. It uses local data by default, skips package in
 ```cmd
 maintain-dev-workstation.cmd --audit --root .
 maintain-dev-workstation.cmd --audit --root "D:\My projects" --docs
-maintain-dev-workstation.cmd --audit --fetch --check-tools --dry-run
-maintain-dev-workstation.cmd --audit --fetch --check-tools --docs --strict --json > "%TEMP%\workspace-audit.json"
+maintain-dev-workstation.cmd --audit --root . --check-remotes
+maintain-dev-workstation.cmd --audit --fetch --check-remotes --check-tools --dry-run
+maintain-dev-workstation.cmd --audit --fetch --check-remotes --check-tools --docs --strict --json > "%TEMP%\workspace-audit.json"
 ```
 
 The default root is the parent of this tool's directory. A root containing `.git` selects that checkout alone. Otherwise the audit checks immediate subdirectories with a `.git` file or directory, including linked worktrees. It lists skipped child links and junctions in `skippedDirectories`. An empty selection returns 1.
@@ -159,6 +161,22 @@ JSON schema version 1 includes `toolVersion`, `startedAtUtc`, and one entry per 
 
 Branches without a remote upstream are skipped with a warning. A failed fetch sets `git.fetch`, supplies a category in `git.fetchReason` when available and leaves `ahead` and `behind` as `null`. The remaining repositories are still checked. The summary counts `fetched`, `fetchFailed` and `fetchSkipped`. Configure Git authentication in advance. The audit never prompts for passwords.
 
+#### Checking all remotes and branches
+
+`--check-remotes` runs [a read-only check](lib/audit-remotes.ps1) for every remote, including ones no local branch uses. Git queries the first effective fetch URL with `git ls-remote --symref` and a 60-second timeout. The check compares branch names and full commit IDs. It never probes write access. The report flags separate push destinations without contacting them. Combine with `--fetch` to refresh the current upstream first. Other tracking refs remain untouched.
+
+| Result in `git.remoteCheck.remotes[]` | What to check |
+|---|---|
+| `failed` or `timeout` in `status` | Check `reason` when present. A redirect, authentication failure or inaccessible secondary remote fails the audit. An unavailable server has a null branch count |
+| `changed` | The tracking ref and server point to different commits. Review both histories before updating |
+| `missing` or `stale` | A configured tracking ref is missing locally, or a cached branch was absent from the server response. Verify permissions before pruning |
+| `headMismatch`, `duplicateOf` or multiple fetch URLs | Review the cached default branch and effective remote configuration |
+| `excluded` | Number of branches intentionally outside the fetch refspec. Exact, wildcard and negative branch patterns are supported when the mapping preserves names. An unsupported mapping gives a `mapping` warning |
+
+Differences, duplicate addresses and missing remotes are warnings. Use `--strict` to fail on warnings. The console lists up to five names per difference type. JSON includes the full lists, per-branch results in `git.remoteCheck.branches[]` and totals in `summary.remoteChecks`.
+
+The branch comparison uses the advertised upstream tip. If the required commit is unavailable locally, counts stay null. A local branch without an upstream is `contained` when its history is confirmed in an advertised branch, otherwise `untracked`. Both are informational. The top-level `summary.ahead` and `summary.behind` still count repositories by current branch.
+
 #### Checking tools
 
 `--check-tools` runs short [built-in probes](lib/audit-probes.ps1). Each [tool list](config/audit-tools.list) row defines requirement, type, name and an optional minimum version, such as `optional|command|node|22.0.0` or `required|skill|repo-tidy`. Use two to four numeric components. List entries cannot supply executable arguments. The audit does not query online package registries.
@@ -172,10 +190,10 @@ Branches without a remote upstream are skipped with a warning. A failed fetch se
 
 Tool `status` in JSON records availability, while `check.status` records probe results. When a tool does not declare a version, `check.revision` can contain a shortened file SHA-256. A fingerprint cannot satisfy a minimum version. Missing tools, failed checks, outdated versions and unsupported probes count as errors for `required` entries and warnings for `optional` entries. See `probesPassed`, `probesFailed`, `probesSkipped` and `versions` in the summary.
 
-`--dry-run` previews `--fetch` and `--check-tools`. Local Git checks and explicitly requested ECC checks still run. For a custom list, run the [PowerShell entry point](audit-workspace.ps1) directly.
+`--dry-run` previews `--fetch`, `--check-remotes` and `--check-tools` without contacting remotes or running tool probes. Local Git checks and explicitly requested ECC checks still run. For a custom list, run the [PowerShell entry point](audit-workspace.ps1) directly.
 
 ```powershell
-./audit-workspace.ps1 -Root . -ToolsFile ./config/audit-tools.list -Fetch -CheckTools -Docs -Strict -Json
+./audit-workspace.ps1 -Root . -ToolsFile ./config/audit-tools.list -Fetch -CheckRemotes -CheckTools -Docs -Strict -Json
 ```
 
 ### Disk cleanup
@@ -259,7 +277,7 @@ Project-wide settings:
 LANGUAGE=en
 
 # SemVer (also in root VERSION file)
-VERSION=1.4.0
+VERSION=1.5.0
 
 # winget: machine | user | auto
 # machine = all users on this computer (default; usually needs Administrator)
@@ -434,7 +452,7 @@ Task `DevWorkstationMaintenance` runs on the 1st of each month at 09:00.
 ```
 dev-workstation-maintenance/
 ├── LICENSE                        # MIT
-├── VERSION                        # Project SemVer (currently 1.4.0)
+├── VERSION                        # Project SemVer (currently 1.5.0)
 ├── CHANGELOG.md                   # Keep a Changelog
 ├── SECURITY.md / SECURITY.ru.md   # Security policy (GitHub Security tab)
 ├── CONTRIBUTING.md / .ru.md       # Contribution guide
@@ -465,6 +483,7 @@ dev-workstation-maintenance/
 ├── lib/
 │   ├── audit-tools.ps1            # Command, wrapper and skill discovery
 │   ├── audit-probes.ps1           # Version and health checks
+│   ├── audit-remotes.ps1          # Read-only remote and branch comparison
 │   ├── workspace-audit.ps1        # Git and ECC checks, report aggregation
 │   ├── i18n.ps1                   # Localization core (PowerShell)
 │   ├── i18n-data.ps1              # ru / en strings
@@ -480,7 +499,10 @@ dev-workstation-maintenance/
 ├── tests/
 │   ├── audit.ps1                  # Disposable checkout and audit tests
 │   ├── audit-fetch.ps1            # Offline git fetch integration tests
+│   ├── audit-remotes.ps1          # Offline remote and branch checks
 │   ├── audit-probes.ps1           # Tool and version checks
+│   ├── privacy.ps1                # Synthetic privacy fixtures
+│   ├── public-index.ps1           # Staged file and report checks
 │   └── validate.ps1               # Syntax, encoding, schema, i18n, cleanup, and CLI checks
 └── logs/                          # Logs (gitignored: /logs/)
 ```
@@ -504,6 +526,8 @@ Run the repository checks with either built-in Windows PowerShell 5.1 or PowerSh
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\validate.ps1
 pwsh -NoProfile -File .\tests\validate.ps1
 ```
+
+Run validation after staging changes. In a Git checkout it checks the index for common [private data patterns](SECURITY.md#workspace-audit) without printing matches. Save reports outside the checkout. The default `workspace-audit*.json` and `workspace-audit*.csv` names and the `audit-results/` directory are ignored.
 
 The validation checks PowerShell syntax, UTF-8 BOM encoding for non-ASCII PowerShell files, CMD CRLF line endings, localization key and placeholder parity, config schemas and shell-safety constraints, duplicate package IDs, cleanup unit behavior (including reparse-point safety), version consistency, full CMD i18n round-trips, and CLI integration/security checks. GitHub Actions runs these checks on Windows (PowerShell 5.1 and 7) and portable checks on Linux and macOS.
 

@@ -2,6 +2,8 @@
 
 . (Join-Path $PSScriptRoot 'audit-probes.ps1')
 
+. (Join-Path $PSScriptRoot 'audit-remotes.ps1')
+
 function Invoke-AuditProcess {
     param([string]$Executable, [string[]]$Arguments, [int]$TimeoutSeconds = 30, [switch]$GitFetch,
         [switch]$ToolProbe, [string]$SshCommand)
@@ -89,12 +91,14 @@ function Invoke-AuditProcess {
 function Get-AuditFetchError {
     param([string]$Message)
     switch -Regex ($Message) {
+        'unable to update url base from redirection|redirecting to |returned error: 30[12378]\b' { return 'redirect' }
+        'transport .* not allowed' { return 'protocol' }
         'identity file .*not accessible|identity file .*no such file|no such identity' { return 'identity' }
         'host key verification failed|host identification has changed|no .*host key is known' { return 'hostKey' }
         'cannot prompt|could not read (username|password)|authentication failed|permission denied|unable to get password|terminal prompts disabled|error: (401|403)' { return 'authentication' }
         'could not resolve|connection (refused|timed out|reset)|failed to connect|network is unreachable' { return 'network' }
         'couldn.t find remote ref' { return 'branchMissing' }
-        'repository .*not found|repository not found' { return 'repository' }
+        'repository .*not found|repository not found|does not appear to be a git repository' { return 'repository' }
         default { return 'other' }
     }
 }
@@ -109,6 +113,26 @@ function Get-AuditSshCommand {
         return
     }
     return $Matches[1] + ' -o BatchMode=yes -o StrictHostKeyChecking=yes -o UpdateHostKeys=no -o ConnectTimeout=10' + $Matches[2]
+}
+
+function Get-AuditConnection {
+    param([string]$Git, [string]$Path, [string]$Remote)
+    # Internal only. Never serialize the URL or SSH options in a report.
+    $connection = [pscustomobject]@{ url=$null; count=0; ssh=$null; reason='other' }
+    $base = @('-C',$Path)
+    $url = Invoke-AuditProcess $Git ($base + @('remote','get-url','--all',$Remote))
+    if ($url.code -ne 0 -or -not $url.output.Trim()) { return $connection }
+    $urls = $url.output.TrimEnd([char[]]"`r`n") -split '\r?\n'
+    $connection.url = $urls[0]
+    $connection.count = $urls.Count
+    if ($connection.url -match '^(?:ssh://|(?:[^/\s:]+@)?[^/\s:]+:(?![\\/]))') {
+        $config = Invoke-AuditProcess $Git ($base + @('config','--get','core.sshCommand'))
+        if ($config.code -notin @(0,1)) { return $connection }
+        $connection.ssh = Get-AuditSshCommand $config.output.Trim()
+        if (-not $connection.ssh) { $connection.reason = 'sshClient'; return $connection }
+    }
+    $connection.reason = $null
+    return $connection
 }
 
 function Invoke-AuditFetch {
@@ -132,20 +156,13 @@ function Invoke-AuditFetch {
     $sym = Invoke-AuditProcess $Git ($base + @('symbolic-ref','--quiet',$target))
     if ($sym.code -ne 1) { return 'invalidTracking' }
     if ($DryRun) { return 'planned' }
-    $ssh = $null
-    $url = Invoke-AuditProcess $Git ($base + @('remote','get-url',$remote))
-    if ($url.code -ne 0) { return 'failed' }
-    if ($url.output -match '^(?:ssh://|(?:[^/\s:]+@)?[^/\s:]+:(?![\\/]))') {
-        $config = Invoke-AuditProcess $Git ($base + @('config','--get','core.sshCommand'))
-        if ($config.code -notin @(0,1)) { return 'failed' }
-        $ssh = Get-AuditSshCommand $config.output.Trim()
-        if (-not $ssh) { $FailureReason.Value = 'sshClient'; return 'failed' }
-    }
+    $connection = Get-AuditConnection $Git $Path $remote
+    if ($connection.reason) { $FailureReason.Value = $connection.reason; return 'failed' }
     $argsList = $base + @('-c','credential.interactive=false','-c','core.hooksPath=/dev/null',
         'fetch','--quiet','--atomic','--no-tags','--no-prune','--no-prune-tags',
         '--no-write-fetch-head','--no-recurse-submodules','--no-auto-maintenance',
         '--no-write-commit-graph','--refmap=','--',$remote,"${source}:$target")
-    $run = Invoke-AuditProcess $Git $argsList 60 -GitFetch -SshCommand $ssh
+    $run = Invoke-AuditProcess $Git $argsList 60 -GitFetch -SshCommand $connection.ssh
     if ($run.timeout) { return 'timeout' }
     if ($run.code -ne 0) { $FailureReason.Value = $run.reason; return 'failed' }
     return 'fetched'
@@ -244,7 +261,7 @@ function Get-AuditDocsStatus {
 }
 
 function Get-AuditRepository {
-    param([IO.DirectoryInfo]$Directory, $Inventory, [switch]$Docs, [switch]$Fetch, [switch]$DryRun)
+    param([IO.DirectoryInfo]$Directory, $Inventory, [switch]$Docs, [switch]$Fetch, [switch]$DryRun, [switch]$CheckRemotes)
     $path = $Directory.FullName
     $readme = $null
     try {
@@ -261,14 +278,32 @@ function Get-AuditRepository {
     if (-not $git.fetch) {
         $git | Add-Member -NotePropertyName fetch -NotePropertyValue $(if ($Fetch) { 'skipped' } else { 'notRequested' })
     }
+    if ($CheckRemotes) {
+        $check = [pscustomobject]@{ status='skipped'; remotes=@(); branches=@() }
+        if ($git.status -eq 'ok') {
+            try {
+                $check = Get-AuditRemoteCheck $Inventory.Git $path -DryRun:$DryRun
+            } catch {
+                $check.status = 'error'
+            }
+            if ($git.upstream -and -not $DryRun -and $git.fetch -notin @('failed','timeout','invalidTracking')) {
+                $current = $check.branches | Where-Object { $_.name -ceq $git.branch }
+                if ($current.status -ne 'localOnly') {
+                    $git.ahead = $current.ahead
+                    $git.behind = $current.behind
+                }
+            }
+        }
+        $git | Add-Member -NotePropertyName remoteCheck -NotePropertyValue $check
+    }
     $documentation = Get-AuditDocsStatus $path $Inventory $git.status -Docs:$Docs
     $status = 'ok'
     if ($git.status -eq 'filtered' -or $git.behind -gt 0 -or $documentation.status -eq 'warning' -or
-        $git.fetch -in @('noUpstream','localOnly','skipped')) {
+        $git.fetch -in @('noUpstream','localOnly','skipped') -or $git.remoteCheck.status -in @('warning','none','skipped')) {
         $status = 'warning'
     }
     if ($git.status -notin @('ok','filtered') -or $git.conflicts -gt 0 -or $git.fetch -in @('failed','timeout','invalidTracking') -or
-        $documentation.status -in @('failed','error','timeout','skipped')) {
+        $git.remoteCheck.status -eq 'error' -or $documentation.status -in @('failed','error','timeout','skipped')) {
         $status = 'error'
     }
     [pscustomobject]@{ name=$Directory.Name; status=$status; readme=$readme; git=$git; docs=$documentation }
@@ -282,6 +317,7 @@ function Invoke-WorkspaceAudit {
         [scriptblock]$OnRepository,
         [switch]$Docs,
         [switch]$Fetch,
+        [switch]$CheckRemotes,
         [switch]$CheckTools,
         [switch]$DryRun,
         [switch]$Strict
@@ -298,6 +334,7 @@ function Invoke-WorkspaceAudit {
         startedAtUtc=[DateTime]::UtcNow.ToString('o')
         root=$null; docsRequested=[bool]$Docs; strict=[bool]$Strict
         fetchRequested=[bool]$Fetch; toolChecksRequested=[bool]$CheckTools; dryRun=[bool]$DryRun
+        remoteChecksRequested=[bool]$CheckRemotes
         tools=@(); repositories=@(); skippedDirectories=@()
         problem=$null; summary=$summary; exitCode=2
     }
@@ -350,9 +387,12 @@ function Invoke-WorkspaceAudit {
             continue
         }
         if ($OnRepository) { $null = & $OnRepository $candidate.Name }
-        Get-AuditRepository $candidate $inventory -Docs:$Docs -Fetch:$Fetch -DryRun:$DryRun
+        Get-AuditRepository $candidate $inventory -Docs:$Docs -Fetch:$Fetch -DryRun:$DryRun -CheckRemotes:$CheckRemotes
     })
     $summary.repositories = $report.repositories.Count
+    if ($CheckRemotes) {
+        $summary | Add-Member -NotePropertyName remoteChecks -NotePropertyValue (Measure-AuditRemoteCheck $report.repositories)
+    }
     if (-not $summary.repositories) {
         $report.problem = 'noRepositories'
         $summary.errors++
