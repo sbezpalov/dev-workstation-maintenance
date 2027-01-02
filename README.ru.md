@@ -1,6 +1,6 @@
 # Dev Workstation Maintenance
 
-[![Version](https://img.shields.io/badge/version-1.7.1-blue.svg)](VERSION)
+[![Version](https://img.shields.io/badge/version-1.7.2-blue.svg)](VERSION)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 [English](README.md) · **Русский**
@@ -15,7 +15,7 @@ Python нужен для IDE и AI-инструментов (Cursor, Antigravity
 
 Интерфейс скриптов локализован: **английский** (по умолчанию) и **русский** (`en` / `ru`). Опция `auto` следует языку интерфейса Windows.
 
-Текущая версия проекта: **1.7.1** (файл [`VERSION`](VERSION), также `VERSION` в `config/project.ini`).
+Текущая версия проекта: **1.7.2** (файл [`VERSION`](VERSION), также `VERSION` в `config/project.ini`).
 
 Лицензия: **MIT** — см. [LICENSE](LICENSE).
 
@@ -314,7 +314,7 @@ clean_disk.cmd --language ru -DryRun
 LANGUAGE=en
 
 # SemVer (also in root VERSION file)
-VERSION=1.7.1
+VERSION=1.7.2
 
 # winget: machine | user | auto
 # machine = на компьютер / всех пользователей (по умолчанию; обычно нужен Administrator)
@@ -489,7 +489,7 @@ register-scheduled-task.cmd
 ```
 dev-workstation-maintenance/
 ├── LICENSE                        # MIT
-├── VERSION                        # SemVer проекта (сейчас 1.7.1)
+├── VERSION                        # SemVer проекта (сейчас 1.7.2)
 ├── CHANGELOG.md                   # История изменений (Keep a Changelog)
 ├── SECURITY.md / SECURITY.ru.md   # Политика безопасности (вкладка Security)
 ├── CONTRIBUTING.md / .ru.md       # Как участвовать в проекте
@@ -600,7 +600,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\install-privacy-hook.ps1 -
 
 Проект распространяется под лицензией **[MIT](LICENSE)** (SPDX: `MIT`).
 
-Copyright (c) 2026 [Sergey Bezpalov](https://github.com/sbezpalov) <sergey@bezpalov.com>
+Copyright (c) 2026 [Sergey Bezpalov](https://github.com/sbezpalov) <copyright@bezpalov.com>
 
 Разрешено свободно использовать, копировать, изменять, распространять и продавать копии при сохранении текста copyright и самого текста лицензии. ПО предоставляется «как есть», без гарантий.
 

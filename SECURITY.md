@@ -21,7 +21,7 @@ Please **do not** open a public GitHub issue for security problems.
 Report privately via one of:
 
 1. [GitHub Security Advisories](https://github.com/sbezpalov/dev-workstation-maintenance/security/advisories/new) (preferred)
-2. Email the maintainer listed in the repository profile / [Author](README.md#author)
+2. Email <security@bezpalov.com>
 
 Include:
 
@@ -53,7 +53,9 @@ The report omits remote URLs, changed file names and raw process output. It incl
 
 ### Git privacy checks
 
-The copyright contact is public. A configured address may appear once in the copyright line of each root file `LICENSE`, `README.md` and `README.ru.md`. The year, holder and address must agree across the three files in each snapshot. This exception does not cover other lines, file copies, commit messages, authors, committers or tags. All other privacy checks still apply to these files.
+Only the designated copyright mailbox in [LICENSE](LICENSE) is allowed in the copyright notices. Each root file `LICENSE`, `README.md` and `README.ru.md` must contain one notice with the same year, holder and address. The guard checks this address independently of `user.email`. It rejects copies, extra occurrences and use in Git metadata. All other privacy checks still apply.
+
+The former notice in the published commit `f680859` is accepted only during historical scans and when that commit already belongs to the destination's known history. Copying that notice into a new commit fails the check. Older snapshots can predate the contact.
 
 The shipped tool catalog and built-in probes reveal which tools the project supports. Anyone can read additions to `config/audit-tools.list`. Keep personal lists outside the checkout. The guard blocks standalone copies in the same list format under other paths, even after renaming. Git ignores `audit-tools.local*` by default. Local index and push checks also flag configured personal addresses in filenames and contents.
 
@@ -65,7 +67,7 @@ This project ships text. The guard stops on archives, unreadable content, files 
 
 The installer stores `pre-push` and a pinned `dwm-public-guard.py` in `.git/hooks`. Switching branches does not update the copy. To update, review the new guard, move both managed files to a private backup and run the installer again. A different hook, a custom `core.hooksPath` or a linked worktree requires manual integration in the main clone. The installer leaves conflicts untouched.
 
-Other clones, clients that skip hooks and `git push --no-verify` can bypass local checks. GitHub Actions scans history reachable from the checked-out commit **after** upload. For an offline content check run `python -I -S -B lib/public_guard.py --history`. This mode does not enforce the local email policy. Exit codes are 0 for a clean scan, 1 for private or opaque data, 2 for an incomplete scan and 3 for a configured personal email.
+Other clones, clients that skip hooks and `git push --no-verify` can bypass local checks. GitHub Actions scans history reachable from the checked-out commit **after** upload. For an offline content check run `python -I -S -B lib/public_guard.py --history`. This mode checks the copyright mailbox without reading local email settings. Exit codes are 0 for a clean scan, 1 for private or opaque data, 2 for an incomplete scan and 3 for an email or copyright notice violation.
 
 ### Private developer profile
 

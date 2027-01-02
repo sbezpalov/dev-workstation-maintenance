@@ -49,6 +49,10 @@ TYPES = {"application", "command", "skill", "repository", "ref", "script", "exte
          "python", "npm", "plugin", "mcp"}
 TOOL_ROW = re.compile(r"(required|optional)\|(command|skill)\|[\w.-]+(?:\|[\d.]+)?", re.I)
 NOTICE_FILES = {b"LICENSE", b"README.md", b"README.ru.md"}
+COPYRIGHT_CONTACT = "copyright@" + "bezpalov.com"
+# The former contact was published in this exact commit. Never exempt its
+# blobs in a new tree, or allow the old address on a new destination.
+LEGACY_NOTICE_COMMIT = "f680859f81dd4c29285da6ee4fe83cbf4200692d"
 COPYRIGHT = re.compile(
     r"Copyright \(c\) (?P<year>[0-9]{4}(?:-[0-9]{4})?) "
     r"(?P<holder>[\w .'’-]+|\[[\w .'’-]+\]\(https://github\.com/[\w-]+\)) "
@@ -109,12 +113,15 @@ def contains_email(text, emails):
 
 
 def copyright_notice(text, emails):
-    """Return one normalized notice, or reject any other configured address."""
-    if not contains_email(text, emails):
+    """Parse once per blob. Authorization depends on its path and commit."""
+    if "@" not in text:
         return None
-    lines = [line for line in text.splitlines() if contains_email(line, emails)]
+    lines = [line for line in text.splitlines() if "@" in line and
+             (re.match(r"\s*copyright\b", line, re.I) or contains_email(line, emails))]
+    if not lines:
+        return None
     match = COPYRIGHT.fullmatch(lines[0]) if len(lines) == 1 else None
-    if not match or match["contact"].casefold() not in emails:
+    if not match:
         raise PersonalEmail
     holder = match["holder"].split("](", 1)[0].lstrip("[")
     return match["year"], holder, match["contact"]
@@ -205,7 +212,7 @@ def objects(ids):
                 reader.kill()
 
 
-def check_snapshot(rev, seen, emails):
+def check_snapshot(rev, seen, emails, *, new):
     raw = (git("ls-tree", "-r", "-z", "--full-tree", rev) if rev else
            git("ls-files", "--cached", "--stage", "-z", "--full-name", "--", ":/"))
     files = {}
@@ -233,8 +240,12 @@ def check_snapshot(rev, seen, emails):
         if notice:
             notices[path] = notice
     # Check agreement per tree, even when the blobs came from prior commits.
-    if notices and (notices.keys() != NOTICE_FILES or len(set(notices.values())) != 1):
-        raise PersonalEmail
+    project = b"lib/public_guard.py" in files or NOTICE_FILES <= files.keys()
+    if notices or (new and project):
+        if notices.keys() != NOTICE_FILES or len(set(notices.values())) != 1:
+            raise PersonalEmail
+        if notices[b"LICENSE"][2] != COPYRIGHT_CONTACT and (new or rev != LEGACY_NOTICE_COMMIT):
+            raise PersonalEmail
     # Use the rules from the inspected snapshot, never an unstaged edit.
     ignores = {path: oid for path, oid in files.items() if path.split(b"/")[-1] == b".gitignore"}
     if ignores:
@@ -315,20 +326,22 @@ def outgoing(remote, records, emails):
 
 def main(args):
     seen = {}
+    emails = {COPYRIGHT_CONTACT}
     if args == ["--index"]:
-        check_snapshot(None, seen, configured_emails())
+        check_snapshot(None, seen, emails | configured_emails(), new=True)
         return
     if args == ["--history"]:
-        commits, check_identity, emails = revisions("HEAD"), set(), set()
+        commits, check_identity = revisions("HEAD"), set()
     elif len(args) == 2 and args[0] == "--pre-push":
-        emails = configured_emails()
+        emails.update(configured_emails())
         commits, check_identity = outgoing(args[1], sys.stdin.buffer, emails)
     else:
         raise ValueError
     for rev in commits:
         # Include author, committer and trailers such as Signed-off-by.
-        inspect(git("cat-file", "commit", rev), emails if rev in check_identity else ())
-        check_snapshot(rev, seen, emails)
+        new = rev in check_identity
+        inspect(git("cat-file", "commit", rev), emails if new else {COPYRIGHT_CONTACT})
+        check_snapshot(rev, seen, emails, new=new)
 
 
 if __name__ == "__main__":

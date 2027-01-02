@@ -1,6 +1,6 @@
 # Dev Workstation Maintenance
 
-[![Version](https://img.shields.io/badge/version-1.7.1-blue.svg)](VERSION)
+[![Version](https://img.shields.io/badge/version-1.7.2-blue.svg)](VERSION)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 **English** · [Русский](README.ru.md)
@@ -15,7 +15,7 @@ Python is required for IDEs and AI tools (Cursor, Antigravity, Claude Code, Chat
 
 Script UI is localized: **English** (default) and **Russian** (`en` / `ru`). Optional `auto` follows the Windows UI language.
 
-Current project version: **1.7.1** (see [`VERSION`](VERSION); also `VERSION` in `config/project.ini`).
+Current project version: **1.7.2** (see [`VERSION`](VERSION); also `VERSION` in `config/project.ini`).
 
 License: **MIT** — see [LICENSE](LICENSE).
 
@@ -314,7 +314,7 @@ Project-wide settings:
 LANGUAGE=en
 
 # SemVer (also in root VERSION file)
-VERSION=1.7.1
+VERSION=1.7.2
 
 # winget: machine | user | auto
 # machine = all users on this computer (default; usually needs Administrator)
@@ -489,7 +489,7 @@ Task `DevWorkstationMaintenance` runs on the 1st of each month at 09:00.
 ```
 dev-workstation-maintenance/
 ├── LICENSE                        # MIT
-├── VERSION                        # Project SemVer (currently 1.7.1)
+├── VERSION                        # Project SemVer (currently 1.7.2)
 ├── CHANGELOG.md                   # Keep a Changelog
 ├── SECURITY.md / SECURITY.ru.md   # Security policy (GitHub Security tab)
 ├── CONTRIBUTING.md / .ru.md       # Contribution guide
@@ -600,7 +600,7 @@ The local `pre-push` hook checks outgoing commits and tags, including files dele
 
 This project is released under the **[MIT](LICENSE)** license (SPDX: `MIT`).
 
-Copyright (c) 2026 [Sergey Bezpalov](https://github.com/sbezpalov) <sergey@bezpalov.com>
+Copyright (c) 2026 [Sergey Bezpalov](https://github.com/sbezpalov) <copyright@bezpalov.com>
 
 You may freely use, copy, modify, distribute, and sell copies provided the copyright notice and license text are retained. Software is provided “as is”, without warranty.
 
