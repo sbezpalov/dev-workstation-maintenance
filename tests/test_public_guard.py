@@ -4,6 +4,7 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -187,6 +188,58 @@ class PublicGuardTests(unittest.TestCase):
         self.git("config", "--add", "user.email", "private@example.invalid")
         tip = self.git("rev-parse", "HEAD")
         self.guard("--pre-push", "origin", data=self.record(tip, base), expect=3)
+
+    def test_public_copyright_is_scoped_to_matching_root_notices(self):
+        contact = "maintainer@example.invalid"
+        self.git("config", "user.email", contact)
+        self.git("config", "--add", "user.email", "fixture@users.noreply.github.com")
+        base = self.git("rev-parse", "HEAD")
+        notice = f"Copyright (c) 2026 Example Author <{contact}>\n".encode()
+        linked = notice.replace(b"Example Author", b"[Example Author](https://github.com/example)")
+        self.add("LICENSE", b"MIT License\n\n" + notice)
+        self.add("README.md", linked)
+        self.guard(expect=3)  # Partial agreement cannot authorize a contact.
+        self.add("README.ru.md", linked)
+        self.guard()
+        tip = self.commit()
+        self.guard("--pre-push", "origin", data=self.record(tip, base))
+        for invalid in (
+            linked + linked, linked + b"More details " + contact.encode(),
+            linked.replace(b"2026", b"2027"), linked.replace(b"Example Author", b"Another Author"),
+            linked.replace(b"maintainer@", b"different@"), linked + b" " + contact.encode(),
+        ):
+            self.add("README.md", invalid)
+            self.guard(expect=3)
+        self.add("README.md", linked)
+        self.add("README.ru.md", linked + PROFILE.encode())
+        self.guard(expect=1)
+        self.add("README.ru.md", linked)
+        self.guard()
+        self.add("docs/README.md", linked)
+        self.guard(expect=3)
+        self.guard("--pre-push", "origin", data=self.record(self.commit(), base), expect=3)
+
+    def test_project_notices_agree_without_local_email_configuration(self):
+        # Compare the public notices in memory, without logging contact details.
+        notices = []
+        for name in ("LICENSE", "README.md", "README.ru.md"):
+            lines = (PROJECT / name).read_text(encoding="utf-8-sig").splitlines()
+            rows = [line for line in lines if line.startswith("Copyright (c) ")]
+            self.assertEqual(len(rows), 1)
+            self.assertTrue(re.search(r" <[^<>\s@]+@[^<>\s@]+>$", rows[0]) is not None)
+            notices.append(re.sub(r"\[([^]]+)\]\(https://github\.com/[\w-]+\)", r"\1", rows[0]))
+        self.assertEqual(len(set(notices)), 1)
+
+    def test_copyright_does_not_authorize_git_metadata(self):
+        contact = "maintainer@example.invalid"
+        self.git("config", "user.email", contact)
+        base = self.git("rev-parse", "HEAD")
+        notice = f"Copyright (c) 2026 Example Author <{contact}>\n".encode()
+        for filename in ("LICENSE", "README.md", "README.ru.md"):
+            self.add(filename, notice)
+        self.guard()
+        self.git("commit", "-q", "-m", "contact update")
+        self.guard("--pre-push", "origin", data=self.record(self.git("rev-parse", "HEAD"), base), expect=3)
 
     def test_email_in_an_export(self):
         self.add("export.txt", "Contact private@example.invalid".encode("utf-16"))

@@ -53,6 +53,8 @@ The report omits remote URLs, changed file names and raw process output. It incl
 
 ### Git privacy checks
 
+The copyright contact is public. A configured address may appear once in the copyright line of each root file `LICENSE`, `README.md` and `README.ru.md`. The year, holder and address must agree across the three files in each snapshot. This exception does not cover other lines, file copies, commit messages, authors, committers or tags. All other privacy checks still apply to these files.
+
 The shipped tool catalog and built-in probes reveal which tools the project supports. Anyone can read additions to `config/audit-tools.list`. Keep personal lists outside the checkout. The guard blocks standalone copies in the same list format under other paths, even after renaming. Git ignores `audit-tools.local*` by default. Local index and push checks also flag configured personal addresses in filenames and contents.
 
 Review `git diff --cached` and run [validation](tests/validate.ps1). The [guard](lib/public_guard.py) reads staged or committed Git objects directly, including files marked binary. It checks paths, the snapshot's `.gitignore` rules, private key headers, common tokens, URL credentials, home directory paths, private IPv4 addresses and signatures of audit reports, profiles, source settings, restore guides and common JSON, CSV and text exports. Keep the `[private-inventory]` marker on saved console output.

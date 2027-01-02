@@ -48,6 +48,12 @@ COLUMNS = {"type", "scope", "name", "version", "source", "branch"}
 TYPES = {"application", "command", "skill", "repository", "ref", "script", "extension",
          "python", "npm", "plugin", "mcp"}
 TOOL_ROW = re.compile(r"(required|optional)\|(command|skill)\|[\w.-]+(?:\|[\d.]+)?", re.I)
+NOTICE_FILES = {b"LICENSE", b"README.md", b"README.ru.md"}
+COPYRIGHT = re.compile(
+    r"Copyright \(c\) (?P<year>[0-9]{4}(?:-[0-9]{4})?) "
+    r"(?P<holder>[\w .'’-]+|\[[\w .'’-]+\]\(https://github\.com/[\w-]+\)) "
+    r"<(?P<contact>[\w.+-]+@[\w.-]+)>"
+)
 
 
 def git(*args, data=b"", allowed=(0,), cwd=None):
@@ -95,12 +101,29 @@ def has_entry(obj):
     return False
 
 
+def contains_email(text, emails):
+    if not emails or "@" not in text:
+        return False
+    folded = text.casefold()
+    return any(email in folded for email in emails)
+
+
+def copyright_notice(text, emails):
+    """Return one normalized notice, or reject any other configured address."""
+    if not contains_email(text, emails):
+        return None
+    lines = [line for line in text.splitlines() if contains_email(line, emails)]
+    match = COPYRIGHT.fullmatch(lines[0]) if len(lines) == 1 else None
+    if not match or match["contact"].casefold() not in emails:
+        raise PersonalEmail
+    holder = match["holder"].split("](", 1)[0].lstrip("[")
+    return match["year"], holder, match["contact"]
+
+
 def inspect(data, emails=()):
     text = text_of(data)
-    if emails:
-        folded = text.casefold()
-        if any(email in folded for email in emails):
-            raise PersonalEmail
+    if contains_email(text, emails):
+        raise PersonalEmail
     if PRIVATE.search(text) or all(re.search(r'"' + name + r'"\s*:', text)
                                    for name in ("schemaVersion", "startedAtUtc", "repositories")):
         raise PrivateData
@@ -199,11 +222,19 @@ def check_snapshot(rev, seen, emails):
         files[path] = third if rev else second
     new_ids = set(files.values()) - seen.keys()
     for oid, data in objects(new_ids):
-        seen[oid] = is_tool_catalog(inspect(data, emails))
+        text = inspect(data)
+        seen[oid] = is_tool_catalog(text), copyright_notice(text, emails)
     # A blob can be moved or copied to another path without changing its ID.
+    notices = {}
     for path, oid in files.items():
-        if seen[oid] and path != b"config/audit-tools.list":
+        catalog, notice = seen[oid]
+        if catalog and path != b"config/audit-tools.list":
             raise PrivateData
+        if notice:
+            notices[path] = notice
+    # Check agreement per tree, even when the blobs came from prior commits.
+    if notices and (notices.keys() != NOTICE_FILES or len(set(notices.values())) != 1):
+        raise PersonalEmail
     # Use the rules from the inspected snapshot, never an unstaged edit.
     ignores = {path: oid for path, oid in files.items() if path.split(b"/")[-1] == b".gitignore"}
     if ignores:
