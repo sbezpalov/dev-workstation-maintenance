@@ -42,6 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Return a successful validation status to GitHub Actions after all assertions pass, even when the last test expects a nonzero command exit code.
 - CMD localization validation now preserves exclamation marks in the temporary output path
 - `--openclaw-npm` CLI flag is no longer overwritten by `OPENCLAW_INSTALL_METHOD` in `config/optional.ini`
 - CMD i18n export no longer doubles `"` quotes or breaks on messages containing quotes and pipes (`openclaw.dry_full`, `register.created`, `register.run_manual`)

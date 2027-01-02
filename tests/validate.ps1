@@ -436,3 +436,6 @@ if ($failures.Count -gt 0) {
 }
 
 Write-Host '[validate] All checks passed.' -ForegroundColor Green
+# The final negative test deliberately returns 2. Report the suite result to
+# callers that forward $LASTEXITCODE, including GitHub Actions.
+exit 0
