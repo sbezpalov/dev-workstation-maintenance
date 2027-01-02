@@ -91,11 +91,17 @@ Get-ChildItem -LiteralPath $repoRoot -Recurse -Filter '*.cmd' | ForEach-Object {
     Assert-ProjectCondition (-not [regex]::IsMatch($batchText, '(?<!\r)\n')) "CMD file must use CRLF line endings: $($_.FullName)"
 }
 
+. (Get-RepoPath 'tests/public-index.ps1')
 if (Test-Path -LiteralPath (Get-RepoPath '.git')) {
     Write-Information '[validate] Public Git index' -InformationAction Continue
-    . (Get-RepoPath 'tests/public-index.ps1')
     Assert-ProjectCondition (Test-PublicIndex $repoRoot) 'Check staged files for private data or local reports and verify Git is available. See SECURITY.md.'
 }
+
+Write-Information '[validate] Offline Git privacy checks' -InformationAction Continue
+$guardPython = Get-PrivacyPython
+if (-not $guardPython) { throw 'Validation requires Python 3.8+ on PATH.' }
+& $guardPython -I -S -B (Get-RepoPath 'tests/test_public_guard.py') -q
+Assert-ProjectCondition ($LASTEXITCODE -eq 0) 'Offline Git privacy tests failed.'
 
 Write-Host '[validate] Version consistency'
 $version = (Get-Content -LiteralPath (Get-RepoPath 'VERSION') -Raw).Trim()

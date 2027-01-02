@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Optional local Git `pre-push` protection for this text-only project. Check every outgoing commit and annotated tag before transfer, including intermediate snapshots and configured personal email addresses in metadata.
+- Validate raw Git objects against staged or committed ignore rules, private filenames, encoded reports and common exports. Exercise the hook against a disposable local receiver and check reachable history in CI.
 - Private developer inventories with `--profile save`, `show`, `check` and `update`. Compare local tools, apps, Git commits, skills, packages, editor extensions, MCP names and plugins before moving or servicing a workstation.
 - Optional local sources, offline restore hints, a previous snapshot on update and Git safeguards for private profile files.
 
@@ -27,7 +29,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Bumped the development version to `1.5.0`
+- Mark human-readable profile and audit output as private. Preserve JSON output. Resolve the default profile root in direct Windows PowerShell 5.1 launches.
+- Bumped the development version to `1.7.0`
 - PATH refresh in `maintain-dev-workstation.cmd` now deduplicates entries and expands environment variables safely without `call set` re-parsing or 8191-character overflow
 - `winget` up-to-date and already-installed exit codes (`-1978335189`, `-1978335135`) are recognized as clean successes without spurious scope-fallback retries
 - Python/pip maintenance checks pip module availability, invokes the resolved Python executable directly, and parses outdated packages via `--format=freeze` with safe package-name filtering

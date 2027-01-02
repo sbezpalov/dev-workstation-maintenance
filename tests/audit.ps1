@@ -195,6 +195,7 @@ print('✓ Deterministic audit passed.')
     Assert-Audit ($LASTEXITCODE -eq 1 -and $custom.Contains('[ERROR] Skill missing') -and $custom.Contains('Repositories')) 'custom tools file and English report'
     $human = (& $entry -Root $linked -Language ru) -join "`n"
     Assert-Audit ($human.Contains('Репозитории') -and $human.Contains('linked checkout')) 'localized human output'
+    Assert-Audit ($human.Contains('[private-inventory]')) 'identify human audit output as private'
     $badRoot = (& $entry -Root (Join-Path $sandbox 'missing') -Json) | ConvertFrom-Json
     Assert-Audit ($LASTEXITCODE -eq 2 -and $badRoot.problem -eq 'invalidRoot') 'nonexistent root'
 

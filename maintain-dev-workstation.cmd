@@ -18,14 +18,14 @@ set "LOG_DIR=%SCRIPT_DIR%logs"
 set "WINGET_SCOPE=machine"
 set "WINGET_SCOPE_CLI=0"
 set "WINGET_SCOPE_ARGS="
-set "PROJECT_VERSION=1.6.0"
+set "PROJECT_VERSION=1.7.0"
 set "TIMESTAMP="
 set "LOG_FILE="
 
 if exist "%VERSION_FILE%" (
     set /p PROJECT_VERSION=<"%VERSION_FILE%"
 )
-if not defined PROJECT_VERSION set "PROJECT_VERSION=1.6.0"
+if not defined PROJECT_VERSION set "PROJECT_VERSION=1.7.0"
 
 set "SHOW_HELP=0"
 set "DRY_RUN=0"

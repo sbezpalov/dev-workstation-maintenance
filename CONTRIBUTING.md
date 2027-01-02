@@ -21,6 +21,7 @@ copy config\secrets.env.example config\secrets.env
 - Windows 11 (or Windows 10 with App Installer / `winget`)
 - Do not commit `config/secrets.env` or anything under `logs/`
 - Keep developer profiles, source settings and restore lists outside Git. Use synthetic fixtures in [profile tests](tests/profile.ps1).
+- Use Git and Python 3.8+ for validation. Install the optional [local push check](README.md#local-push-check) separately in each clone. [Hook tests](tests/test_public_guard.py) use a disposable receiver with file transport only.
 - Prefer `--dry-run` / `-DryRun` while testing
 - Run validation with both Windows PowerShell 5.1 and PowerShell 7 before submitting changes:
   `powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\validate.ps1` and `pwsh -NoProfile -File .\tests\validate.ps1`

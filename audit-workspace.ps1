@@ -54,6 +54,7 @@ function Write-AuditReport {
     param($Report)
     if ($Report.problem) { Write-Output (L "audit.$($Report.problem)") }
     if ($Report.exitCode -eq 2) { return }
+    Write-Output '[private-inventory]'
     $summary = $Report.summary
     Write-Output (L 'audit.tools' $summary.available $summary.tools)
     foreach ($tool in $Report.tools) {

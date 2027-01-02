@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory=$true)][ValidateSet('save','show','check','update')][string]$Action,
-    [string]$Root = (Split-Path -Parent $PSScriptRoot),
+    [string]$Root,
     [string]$ProfileDirectory,
     [ValidateSet('en','ru','auto')][string]$Language,
     [switch]$DryRun,
@@ -9,6 +9,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+if (-not $PSBoundParameters.ContainsKey('Root')) { $Root = Split-Path -Parent $PSScriptRoot }
 . (Join-Path $PSScriptRoot 'lib/developer-profile.ps1')
 
 function Format-ProfileItem {
@@ -20,6 +21,7 @@ function Format-ProfileItem {
 function Write-ProfileResult {
     param($Report)
     if ($Report.problem) { Write-Output (L "profile.$($Report.problem)"); return }
+    Write-Output '[private-inventory]'
     Write-Output (L "profile.$($Report.status)")
     $counts = foreach ($kind in $Report.counts.Keys) {
         "$(L "profile.$kind") $($Report.counts[$kind])"

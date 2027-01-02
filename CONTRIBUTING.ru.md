@@ -21,6 +21,7 @@ copy config\secrets.env.example config\secrets.env
 - Windows 11 (или Windows 10 с App Installer / `winget`)
 - Не коммитьте `config/secrets.env` и содержимое `logs/`
 - Храните профили, настройки источников и списки восстановления вне Git. В [тестах профиля](tests/profile.ps1) используйте вымышленные данные.
+- Для проверки проекта нужны Git и Python 3.8+. При желании включите [проверку перед отправкой](README.ru.md#проверка-перед-отправкой) в каждом клоне отдельно. [Тесты хука](tests/test_public_guard.py) отправляют данные только во временный репозиторий на диске.
 - Для тестов предпочитайте `--dry-run` / `-DryRun`
 - Перед отправкой изменений запустите проверки в Windows PowerShell 5.1 и PowerShell 7:
   `powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\validate.ps1` и `pwsh -NoProfile -File .\tests\validate.ps1`

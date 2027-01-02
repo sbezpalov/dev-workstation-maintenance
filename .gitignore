@@ -17,14 +17,14 @@ id_ecdsa
 *.p12
 
 # Local audit reports may contain project names, paths and branch details
-workspace-audit*.json
-workspace-audit*.csv
+workspace-audit*
+!workspace-audit.ps1
 audit-results/
+audit-tools.local*
 
 # Private developer inventory, local sources, backups and exports
-developer-profile*.json*
-developer-profile*.md
-developer-profile*.txt
+developer-profile*
+!developer-profile.ps1
 
 # Logs
 /logs/

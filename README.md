@@ -1,6 +1,6 @@
 # Dev Workstation Maintenance
 
-[![Version](https://img.shields.io/badge/version-1.6.0-blue.svg)](VERSION)
+[![Version](https://img.shields.io/badge/version-1.7.0-blue.svg)](VERSION)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 **English** · [Русский](README.ru.md)
@@ -15,7 +15,7 @@ Python is required for IDEs and AI tools (Cursor, Antigravity, Claude Code, Chat
 
 Script UI is localized: **English** (default) and **Russian** (`en` / `ru`). Optional `auto` follows the Windows UI language.
 
-Current project version: **1.6.0** (see [`VERSION`](VERSION); also `VERSION` in `config/project.ini`).
+Current project version: **1.7.0** (see [`VERSION`](VERSION); also `VERSION` in `config/project.ini`).
 
 License: **MIT** — see [LICENSE](LICENSE).
 
@@ -35,7 +35,7 @@ License: **MIT** — see [LICENSE](LICENSE).
 - Gemini CLI and DeepSeek Harness via their official scoped npm packages (`@google/gemini-cli`, `@deepseek-ai/dsh`)
 - Optional: OpenClaw (official `install.ps1` or npm)
 - Optional: OpenRouter (API key, env vars, CLI)
-- Logs under `/logs/` (directory is in `.gitignore`, not published)
+- Logs under `/logs/`, ignored by default
 - Monthly run via `schtasks`
 
 ### Disk cleanup (`clean_disk.cmd` / `clean_disk.ps1`)
@@ -314,7 +314,7 @@ Project-wide settings:
 LANGUAGE=en
 
 # SemVer (also in root VERSION file)
-VERSION=1.6.0
+VERSION=1.7.0
 
 # winget: machine | user | auto
 # machine = all users on this computer (default; usually needs Administrator)
@@ -489,7 +489,7 @@ Task `DevWorkstationMaintenance` runs on the 1st of each month at 09:00.
 ```
 dev-workstation-maintenance/
 ├── LICENSE                        # MIT
-├── VERSION                        # Project SemVer (currently 1.6.0)
+├── VERSION                        # Project SemVer (currently 1.7.0)
 ├── CHANGELOG.md                   # Keep a Changelog
 ├── SECURITY.md / SECURITY.ru.md   # Security policy (GitHub Security tab)
 ├── CONTRIBUTING.md / .ru.md       # Contribution guide
@@ -504,6 +504,7 @@ dev-workstation-maintenance/
 ├── maintain-dev-workstation.cmd   # Main maintenance script
 ├── audit-workspace.ps1            # Workspace audit entry point
 ├── developer-profile.ps1          # Private profile CLI
+├── install-privacy-hook.ps1       # Optional per-clone Git hook
 ├── clean_disk.cmd                 # Disk cleanup launcher
 ├── clean_disk.ps1                 # Cleanup orchestrator (PowerShell)
 ├── install-openclaw.cmd           # Official OpenClaw installer
@@ -525,6 +526,7 @@ dev-workstation-maintenance/
 │   ├── workspace-audit.ps1        # Git and ECC checks, report aggregation
 │   ├── developer-profile.ps1      # Profile storage and comparison
 │   ├── profile-inventory.ps1      # Local metadata sources
+│   ├── public_guard.py            # Offline Git object checks
 │   ├── i18n.ps1                   # Localization core (PowerShell)
 │   ├── i18n-data.ps1              # ru / en strings
 │   ├── i18n-export.ps1            # Export I18N_* for CMD (+ apply script)
@@ -544,6 +546,7 @@ dev-workstation-maintenance/
 │   ├── audit-probes.ps1           # Tool and version checks
 │   ├── privacy.ps1                # Synthetic privacy fixtures
 │   ├── public-index.ps1           # Staged file and report checks
+│   ├── test_public_guard.py       # Offline hook and history tests
 │   └── validate.ps1               # Syntax, encoding, schema, i18n, cleanup, and CLI checks
 └── logs/                          # Logs (gitignored: /logs/)
 ```
@@ -561,22 +564,33 @@ When configuring OpenRouter, the script writes to the user environment:
 
 ## Validation
 
-Run the repository checks with either built-in Windows PowerShell 5.1 or PowerShell 7:
+Stage the intended files and run validation with Windows PowerShell 5.1 or PowerShell 7. These developer checks require Git and Python 3.8+ on PATH.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\validate.ps1
 pwsh -NoProfile -File .\tests\validate.ps1
 ```
 
-Run validation after staging changes. In a Git checkout it checks the index for common [private data patterns](SECURITY.md#workspace-audit) without printing matches. Save reports outside the checkout. The default `workspace-audit*.json` and `workspace-audit*.csv` names and the `audit-results/` directory are ignored.
+Validation checks the Git index for [private data](SECURITY.md#git-privacy-checks) without printing matches. Keep reports and personal tool lists outside Git. The shipped [tool catalog](config/audit-tools.list) is public. Use `-ToolsFile` on `audit-workspace.ps1` to read a private list from another directory.
 
 The validation checks PowerShell syntax, UTF-8 BOM encoding for non-ASCII PowerShell files, CMD CRLF line endings, localization key and placeholder parity, config schemas and shell-safety constraints, duplicate package IDs, cleanup unit behavior (including reparse-point safety), version consistency, full CMD i18n round-trips, and CLI integration/security checks. GitHub Actions runs these checks on Windows (PowerShell 5.1 and 7) and portable checks on Linux and macOS.
+
+### Local push check
+
+Run the [installer](install-privacy-hook.ps1) from a trusted copy of this project. Preview the change, then enable it once per clone.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install-privacy-hook.ps1 -DryRun
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install-privacy-hook.ps1
+```
+
+The local `pre-push` hook checks outgoing commits and tags, including files deleted before the final commit. It stops a push if it finds private data, an uninspectable file or a configured personal email address in new Git metadata. The installer preserves existing hooks and custom hook paths. See [coverage and limitations](SECURITY.md#git-privacy-checks) before use.
 
 ## Security
 
 - Reporting and supported versions: [SECURITY.md](SECURITY.md) / [SECURITY.ru.md](SECURITY.ru.md).
 - Prefer `config/secrets.env` (template: `secrets.env.example`) for API keys. The `--openrouter-key` option is convenient but may remain visible in shell history and process inspection.
-- `secrets.env` and `/logs/` are in `.gitignore` and are not published.
+- `.gitignore` excludes `secrets.env` and `/logs/` by default. Review the index and commit history before sharing.
 - The script does not log API key values to `logs/` (including suppressing `reg add` output when writing user env).
 - UAC for MSI installers and actual all-profile cleanup is normal Windows behavior.
 - Disk cleanup `-DryRun` only shows a plan, does not delete files, and does not request UAC.

@@ -1,6 +1,6 @@
 # Dev Workstation Maintenance
 
-[![Version](https://img.shields.io/badge/version-1.6.0-blue.svg)](VERSION)
+[![Version](https://img.shields.io/badge/version-1.7.0-blue.svg)](VERSION)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 [English](README.md) · **Русский**
@@ -15,7 +15,7 @@ Python нужен для IDE и AI-инструментов (Cursor, Antigravity
 
 Интерфейс скриптов локализован: **английский** (по умолчанию) и **русский** (`en` / `ru`). Опция `auto` следует языку интерфейса Windows.
 
-Текущая версия проекта: **1.6.0** (файл [`VERSION`](VERSION), также `VERSION` в `config/project.ini`).
+Текущая версия проекта: **1.7.0** (файл [`VERSION`](VERSION), также `VERSION` в `config/project.ini`).
 
 Лицензия: **MIT** — см. [LICENSE](LICENSE).
 
@@ -35,7 +35,7 @@ Python нужен для IDE и AI-инструментов (Cursor, Antigravity
 - Gemini CLI и DeepSeek Harness через официальные scoped npm-пакеты (`@google/gemini-cli`, `@deepseek-ai/dsh`)
 - Опционально: OpenClaw (официальный `install.ps1` или npm)
 - Опционально: OpenRouter (API-ключ, env vars, CLI)
-- Журналы в `/logs/` (каталог в `.gitignore`, в публичный репозиторий не попадает)
+- Журналы в `/logs/`, которые Git по умолчанию игнорирует
 - Ежемесячный запуск через `schtasks`
 
 ### Очистка диска (`clean_disk.cmd` / `clean_disk.ps1`)
@@ -314,7 +314,7 @@ clean_disk.cmd --language ru -DryRun
 LANGUAGE=en
 
 # SemVer (also in root VERSION file)
-VERSION=1.6.0
+VERSION=1.7.0
 
 # winget: machine | user | auto
 # machine = на компьютер / всех пользователей (по умолчанию; обычно нужен Administrator)
@@ -489,7 +489,7 @@ register-scheduled-task.cmd
 ```
 dev-workstation-maintenance/
 ├── LICENSE                        # MIT
-├── VERSION                        # SemVer проекта (сейчас 1.6.0)
+├── VERSION                        # SemVer проекта (сейчас 1.7.0)
 ├── CHANGELOG.md                   # История изменений (Keep a Changelog)
 ├── SECURITY.md / SECURITY.ru.md   # Политика безопасности (вкладка Security)
 ├── CONTRIBUTING.md / .ru.md       # Как участвовать в проекте
@@ -504,6 +504,7 @@ dev-workstation-maintenance/
 ├── maintain-dev-workstation.cmd   # Главный скрипт обслуживания
 ├── audit-workspace.ps1            # Аудит проектов и инструментов
 ├── developer-profile.ps1          # Команды личного профиля
+├── install-privacy-hook.ps1       # Установка локального хука Git
 ├── clean_disk.cmd                 # Лаунчер очистки диска
 ├── clean_disk.ps1                 # Оркестратор очистки (PowerShell)
 ├── install-openclaw.cmd           # Официальный установщик OpenClaw
@@ -525,6 +526,7 @@ dev-workstation-maintenance/
 │   ├── workspace-audit.ps1        # Проверки Git и ECC, сводка
 │   ├── developer-profile.ps1      # Хранение и сравнение профилей
 │   ├── profile-inventory.ps1      # Сбор локальных метаданных
+│   ├── public_guard.py            # Локальная проверка объектов Git
 │   ├── i18n.ps1                   # Ядро локализации (PowerShell)
 │   ├── i18n-data.ps1              # Строки ru / en
 │   ├── i18n-export.ps1            # Экспорт I18N_* для CMD (+ apply-скрипт)
@@ -544,6 +546,7 @@ dev-workstation-maintenance/
 │   ├── audit-probes.ps1           # Проверки инструментов и версий
 │   ├── privacy.ps1                # Проверки на вымышленных данных
 │   ├── public-index.ps1           # Проверка файлов в индексе Git
+│   ├── test_public_guard.py       # Тесты истории и хука без сети
 │   └── validate.ps1               # Проверки синтаксиса, кодировки, схем, i18n, очистки и CLI
 └── logs/                          # Журналы (игнорируется git: /logs/)
 ```
@@ -561,7 +564,7 @@ dev-workstation-maintenance/
 
 ## Проверка проекта
 
-После добавления файлов в индекс запустите проверки через Windows PowerShell 5.1 или PowerShell 7. В Git-репозитории валидация ищет [признаки приватных данных](SECURITY.ru.md#аудит-рабочей-области) в индексе без вывода совпадений. Сохраняйте отчёты вне репозитория. Git игнорирует файлы `workspace-audit*.json`, `workspace-audit*.csv` и каталог `audit-results/`.
+После добавления нужных файлов в индекс запустите проверки через Windows PowerShell 5.1 или PowerShell 7. Для проверки проекта нужны Git и Python 3.8+ в PATH.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\validate.ps1
@@ -570,11 +573,24 @@ pwsh -NoProfile -File .\tests\validate.ps1
 
 Проверяются синтаксис PowerShell, наличие UTF-8 BOM в `.ps1`-файлах с не-ASCII символами, переносы строк CRLF в `.cmd`, паритет ключей и плейсхолдеров локализации, схемы конфигурации и ограничения безопасности, дубликаты package ID, unit-проверки очистки диска (включая защиту от reparse points), согласованность версии, полный round-trip i18n в CMD и интеграционные/security-проверки CLI. GitHub Actions запускает проверки на Windows (PowerShell 5.1 и 7), а переносимые проверки — на Linux и macOS.
 
+Проверка ищет [личные данные](SECURITY.ru.md#проверка-данных-в-git) в индексе Git без вывода совпадений. Храните отчёты и личные списки инструментов вне Git. Штатный [каталог инструментов](config/audit-tools.list) открыт для всех. Скрипту `audit-workspace.ps1` можно передать личный список из другого каталога через `-ToolsFile`.
+
+### Проверка перед отправкой
+
+Запустите [установщик](install-privacy-hook.ps1) из доверенной копии этого проекта. Сначала проверьте план, затем включите защиту один раз в каждом нужном клоне.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install-privacy-hook.ps1 -DryRun -Language ru
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install-privacy-hook.ps1 -Language ru
+```
+
+Локальный хук `pre-push` проверяет отправляемые коммиты и теги, включая файлы, удалённые до последнего коммита. Он остановит отправку, если найдёт приватные данные, нечитаемый файл или личный адрес из настроек Git в новых метаданных. Установщик сохраняет существующие хуки и пользовательские пути. Перед установкой изучите [возможности и ограничения](SECURITY.ru.md#проверка-данных-в-git).
+
 ## Безопасность
 
 - Подробности и ответственное раскрытие: [SECURITY.ru.md](SECURITY.ru.md) / [SECURITY.md](SECURITY.md).
 - Для API-ключей предпочтителен `config/secrets.env` (шаблон — `secrets.env.example`). Опция `--openrouter-key` удобна, но ключ может остаться в истории оболочки и быть виден при инспекции процессов.
-- `secrets.env` и `/logs/` в `.gitignore` — не попадают в публичный репозиторий.
+- `.gitignore` исключает `secrets.env` и `/logs/` по умолчанию. Перед отправкой просмотрите индекс и историю коммитов.
 - Скрипт не логирует значения API-ключей в `logs/` (в т.ч. вывод `reg add` при записи user env подавляется).
 - UAC для MSI-инсталляторов и фактической очистки всех профилей — штатное поведение Windows.
 - `-DryRun` у очистки диска только показывает план, не удаляет файлы и не запрашивает UAC.

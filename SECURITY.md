@@ -6,6 +6,7 @@
 
 | Version | Supported |
 |---------|-----------|
+| 1.7.x   | Yes       |
 | 1.6.x   | Yes       |
 | 1.5.x   | Yes       |
 | 1.4.x   | Yes       |
@@ -50,7 +51,19 @@ Run `--audit` without elevation on local checkouts you trust. Git reads reposito
 
 The report omits remote URLs, changed file names and raw process output. It includes local paths, repository names, remote and branch names and, when requested, installed versions and fingerprints. Treat saved reports as private and review them before sharing.
 
-Before committing, stage only the intended files and run [validation](tests/validate.ps1). The [index check](tests/public-index.ps1) detects force-added ignored files, typical private key headers, embedded URL credentials, literal Windows profile paths, private IPv4 addresses and the workspace report signature. The content checks cover text files. They cannot detect every secret or inspect commit metadata. Review the diff and Git author email separately.
+### Git privacy checks
+
+The shipped tool catalog and built-in probes reveal which tools the project supports. Anyone can read additions to `config/audit-tools.list`. Keep personal lists outside the checkout. The guard blocks standalone copies in the same list format under other paths, even after renaming. Git ignores `audit-tools.local*` by default. Local index and push checks also flag configured personal addresses in filenames and contents.
+
+Review `git diff --cached` and run [validation](tests/validate.ps1). The [guard](lib/public_guard.py) reads staged or committed Git objects directly, including files marked binary. It checks paths, the snapshot's `.gitignore` rules, private key headers, common tokens, URL credentials, home directory paths, private IPv4 addresses and signatures of audit reports, profiles, source settings, restore guides and common JSON, CSV and text exports. Keep the `[private-inventory]` marker on saved console output.
+
+The [optional local hook](README.md#local-push-check) inspects every proposed ref update before Git transfers objects. It scans each commit since the remote tip, including merges, messages and intermediate files. For new refs it scans all reachable content. It checks annotated tags and blocks configured `user.email` values in new commit and tag metadata, except GitHub noreply addresses. When creating a ref, it uses existing tracking refs for that remote to avoid flagging old email addresses. Review identities separately, especially when using different settings or pushing to a new destination.
+
+This project ships text. The guard stops on archives, unreadable content, files over 8 MiB, links, submodules, missing objects and shallow history during a push. It cannot recognize every secret, encoded fragment, handwritten list or individual tool name. On failure check the outgoing range locally, including commit metadata. Removing a file from the tip leaves earlier commits intact. Rotate any credentials already disclosed.
+
+The installer stores `pre-push` and a pinned `dwm-public-guard.py` in `.git/hooks`. Switching branches does not update the copy. To update, review the new guard, move both managed files to a private backup and run the installer again. A different hook, a custom `core.hooksPath` or a linked worktree requires manual integration in the main clone. The installer leaves conflicts untouched.
+
+Other clones, clients that skip hooks and `git push --no-verify` can bypass local checks. GitHub Actions scans history reachable from the checked-out commit **after** upload. For an offline content check run `python -I -S -B lib/public_guard.py --history`. This mode does not enforce the local email policy. Exit codes are 0 for a clean scan, 1 for private or opaque data, 2 for an incomplete scan and 3 for a configured personal email.
 
 ### Private developer profile
 

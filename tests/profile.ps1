@@ -188,11 +188,16 @@ enabled = false
     $bad = Invoke-DeveloperProfile @arguments -Action update
     Assert-Profile ($bad.exitCode -eq 2 -and [IO.File]::ReadAllText($saved) -ceq $after -and ($bad | ConvertTo-Json) -notmatch 'PRIVATE_FIXTURE') 'incomplete scans fail closed'
     $display = & $entryPoint -Action show -ProfileDirectory $folder -Language en
+    Assert-Profile ($display[0] -eq '[private-inventory]') 'identify human profile output as private'
     Assert-Profile ($LASTEXITCODE -eq 0 -and ($display -join ' ') -match 'example.demo') 'offline listing without rescanning'
     $localized = (& $entryPoint -Action show -ProfileDirectory $folder -Language ru) -join ' '
     Assert-Profile ($LASTEXITCODE -eq 0 -and $localized -match 'example.demo' -and $localized -notmatch 'profile\.|Saved developer profile') 'localized profile output'
     $listed = (& $entryPoint -Action show -ProfileDirectory $folder -Json) | ConvertFrom-Json
     Assert-Profile ($listed.exitCode -eq 0 -and $listed.profile.entries.Count -eq $items.Count) 'complete saved inventory as JSON'
+    if ($env:OS -eq 'Windows_NT') {
+        $direct = & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $entryPoint -Action show -ProfileDirectory $folder -Json
+        Assert-Profile ($LASTEXITCODE -eq 0 -and ($direct | ConvertFrom-Json).profile.entries.Count -eq $items.Count) 'direct Windows PowerShell -File without -Root'
+    }
     $dup = $after | ConvertFrom-Json
     $dup.entries += $dup.entries[0]
     Write-FixtureText $saved ($dup | ConvertTo-Json -Depth 6)

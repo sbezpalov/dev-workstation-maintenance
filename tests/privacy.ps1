@@ -5,6 +5,7 @@ Invoke-FixtureGit $privacyFixture @('init','-q','-b','main')
 foreach ($item in @('workspace-audit.json','workspace-audit-snapshot.csv','audit-results/report.md',
                      'developer-profile.json','developer-profile.previous.json','developer-profile.sources.json',
                      'developer-profile.restore.md','config/developer-profile.json.tmp',
+                     'data/developer-profile.backup.zip','developer-profile.csv','workspace-audit.txt','config/audit-tools.local.list',
                      '.env.local','.ssh/config','config/secrets.env','id_ed25519','local.key')) {
     & git -C $privacyFixture check-ignore --quiet --no-index -- $item
     Assert-Audit ($LASTEXITCODE -eq 0) "local file should be ignored: $item"
