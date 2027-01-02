@@ -10,6 +10,10 @@ function Test-PublicIndex {
         '-----BEGIN ([A-Z0-9 ]+ )?PRIVATE KEY-----'
         'https?://[^/[:space:]@]+@'
         'ssh://[^/@[:space:]]+:[^/@[:space:]]+@'
+        # Windows PowerShell 5.1 strips embedded quotes from native arguments.
+        # Match delimiters like the audit guard, regardless of JSON key order.
+        '[[:punct:]]developerProfile(Version|Sources)[[:punct:]][[:space:]]*:'
+        '<[!]-- private-developer-profile -->'
         '[a-z]:[\\/]+users[\\/]+[[:alnum:]_]'
         '(^|[^0-9])(10\.[0-9]{1,3}|192\.168|172\.(1[6-9]|2[0-9]|3[01]))\.[0-9]{1,3}\.[0-9]{1,3}([^0-9]|$)'
     )

@@ -20,6 +20,7 @@ copy config\secrets.env.example config\secrets.env
 
 - Windows 11 (или Windows 10 с App Installer / `winget`)
 - Не коммитьте `config/secrets.env` и содержимое `logs/`
+- Храните профили, настройки источников и списки восстановления вне Git. В [тестах профиля](tests/profile.ps1) используйте вымышленные данные.
 - Для тестов предпочитайте `--dry-run` / `-DryRun`
 - Перед отправкой изменений запустите проверки в Windows PowerShell 5.1 и PowerShell 7:
   `powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\validate.ps1` и `pwsh -NoProfile -File .\tests\validate.ps1`

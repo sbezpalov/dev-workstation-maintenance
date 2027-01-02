@@ -21,6 +21,11 @@ workspace-audit*.json
 workspace-audit*.csv
 audit-results/
 
+# Private developer inventory, local sources, backups and exports
+developer-profile*.json*
+developer-profile*.md
+developer-profile*.txt
+
 # Logs
 /logs/
 *.log

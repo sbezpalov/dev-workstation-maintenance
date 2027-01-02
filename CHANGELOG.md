@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Private developer inventories with `--profile save`, `show`, `check` and `update`. Compare local tools, apps, Git commits, skills, packages, editor extensions, MCP names and plugins before moving or servicing a workstation.
+- Optional local sources, offline restore hints, a previous snapshot on update and Git safeguards for private profile files.
+
 - Local `--audit` for one checkout or a directory of repositories, with Git tracking and conflict status, configurable command and skill checks, and optional ECC documentation checks via `--docs`
 - Optional `--fetch` to refresh only the current branch's remote-tracking ref with non-interactive authentication, explicit failure categories and no changes to local branches, working files or the index
 - Optional `--check-remotes` to verify every remote, compare advertised branches with tracking refs and check all local branches, including branches without an upstream. Reports flag duplicate URLs, separate push destinations, stale refs and default branch drift without exposing connection details.

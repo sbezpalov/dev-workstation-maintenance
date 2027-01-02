@@ -18,18 +18,19 @@ set "LOG_DIR=%SCRIPT_DIR%logs"
 set "WINGET_SCOPE=machine"
 set "WINGET_SCOPE_CLI=0"
 set "WINGET_SCOPE_ARGS="
-set "PROJECT_VERSION=1.5.0"
+set "PROJECT_VERSION=1.6.0"
 set "TIMESTAMP="
 set "LOG_FILE="
 
 if exist "%VERSION_FILE%" (
     set /p PROJECT_VERSION=<"%VERSION_FILE%"
 )
-if not defined PROJECT_VERSION set "PROJECT_VERSION=1.5.0"
+if not defined PROJECT_VERSION set "PROJECT_VERSION=1.6.0"
 
 set "SHOW_HELP=0"
 set "DRY_RUN=0"
 set "AUDIT_MODE="
+set "PROFILE_ACTION="
 set "AUDIT_ROOT="
 set "AUDIT_DOCS="
 set "AUDIT_FETCH="
@@ -79,6 +80,7 @@ if /i "!ARG!"=="--audit" (
     goto :continue_args
 )
 if /i "!ARG!"=="--root" goto :read_audit_root
+if /i "!ARG!"=="--profile" goto :read_profile
 if /i "!ARG!"=="--fetch" (
     set "AUDIT_FETCH= -Fetch"
     goto :continue_args
@@ -252,6 +254,20 @@ set "PROJECT_LANGUAGE=%~2"
 shift
 goto :continue_args
 
+:read_profile
+if defined PROFILE_ACTION (
+    set "ARG_ERROR=Duplicate --profile"
+    goto :args_done
+)
+set "REQUESTED_ACTION=%~2"
+for %%A in (save show check update) do if /i "!REQUESTED_ACTION!"=="%%A" set "PROFILE_ACTION=%%A"
+if not defined PROFILE_ACTION (
+    set "ARG_ERROR=--profile requires save, show, check or update"
+    goto :args_done
+)
+shift
+goto :continue_args
+
 :read_audit_root
 if defined AUDIT_ROOT (
     set "ARG_ERROR=Duplicate --root"
@@ -313,9 +329,14 @@ shift
 goto :parse_args
 
 :args_done
-set "AUDIT_FLAGS=!AUDIT_DOCS!!AUDIT_JSON!!AUDIT_STRICT!!AUDIT_FETCH!!AUDIT_CHECK_REMOTES!!AUDIT_CHECK_TOOLS!"
-if not defined AUDIT_MODE if defined AUDIT_FLAGS set "ARG_ERROR=--docs, --json, --strict, --fetch, --check-remotes and --check-tools require --audit"
-if not defined AUDIT_MODE if defined AUDIT_ROOT set "ARG_ERROR=--root requires --audit"
+set "AUDIT_FLAGS=!AUDIT_DOCS!!AUDIT_STRICT!!AUDIT_FETCH!!AUDIT_CHECK_REMOTES!!AUDIT_CHECK_TOOLS!"
+if not defined AUDIT_MODE if defined AUDIT_FLAGS set "ARG_ERROR=--docs, --strict, --fetch, --check-remotes and --check-tools require --audit"
+if not defined AUDIT_MODE if not defined PROFILE_ACTION if defined AUDIT_ROOT set "ARG_ERROR=--root requires --audit or --profile"
+if not defined AUDIT_MODE if not defined PROFILE_ACTION if defined AUDIT_JSON set "ARG_ERROR=--json requires --audit or --profile"
+if defined PROFILE_ACTION if defined AUDIT_MODE set "ARG_ERROR=--audit and --profile are separate modes"
+if defined PROFILE_ACTION if defined MAINTENANCE_ONLY set "ARG_ERROR=--profile cannot be combined with maintenance options"
+if "!PROFILE_ACTION!"=="show" if defined AUDIT_ROOT set "ARG_ERROR=--profile show does not use --root"
+set "AUDIT_FLAGS=!AUDIT_FLAGS!!AUDIT_JSON!"
 if defined AUDIT_MODE if defined MAINTENANCE_ONLY set "ARG_ERROR=--audit cannot be combined with maintenance options"
 if defined PROJECT_LANGUAGE (
     set "LANGUAGE_VALID=0"
@@ -328,12 +349,16 @@ if defined ARG_ERROR (
     exit /b 2
 )
 
-:: Isolate the audit before logging, package configuration and UAC.
-if defined AUDIT_MODE if "!SHOW_HELP!"=="0" (
+:: Isolate private profiles and audits before logging, package configuration and UAC.
+set "READ_MODE="
+if defined AUDIT_MODE set "READ_MODE=audit-workspace.ps1"
+if defined PROFILE_ACTION set "READ_MODE=developer-profile.ps1"
+if defined READ_MODE if "!SHOW_HELP!"=="0" (
     if not defined AUDIT_ROOT set "AUDIT_ROOT=!SCRIPT_DIR!.."
+    if defined PROFILE_ACTION set "AUDIT_FLAGS=!AUDIT_FLAGS! -Action !PROFILE_ACTION!"
     if "!DRY_RUN!"=="1" set "AUDIT_FLAGS=!AUDIT_FLAGS! -DryRun"
     if defined PROJECT_LANGUAGE set "AUDIT_FLAGS=!AUDIT_FLAGS! -Language !PROJECT_LANGUAGE!"
-    "!SystemRoot!\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "!SCRIPT_DIR!audit-workspace.ps1" -Root "!AUDIT_ROOT!" !AUDIT_FLAGS!
+    "!SystemRoot!\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "!SCRIPT_DIR!!READ_MODE!" -Root "!AUDIT_ROOT!" !AUDIT_FLAGS!
     exit /b !ERRORLEVEL!
 )
 
@@ -385,6 +410,7 @@ echo !I18N_maintain_usage_title!
 echo.
 echo !I18N_maintain_usage_opt_dry_run!
 echo !I18N_maintain_usage_opt_audit!
+echo !I18N_maintain_usage_opt_profile!
 echo !I18N_maintain_usage_opt_fetch!
 echo !I18N_maintain_usage_opt_check_remotes!
 echo !I18N_maintain_usage_opt_check_tools!

@@ -1,6 +1,6 @@
 # Dev Workstation Maintenance
 
-[![Version](https://img.shields.io/badge/version-1.5.0-blue.svg)](VERSION)
+[![Version](https://img.shields.io/badge/version-1.6.0-blue.svg)](VERSION)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 **English** · [Русский](README.ru.md)
@@ -15,7 +15,7 @@ Python is required for IDEs and AI tools (Cursor, Antigravity, Claude Code, Chat
 
 Script UI is localized: **English** (default) and **Russian** (`en` / `ru`). Optional `auto` follows the Windows UI language.
 
-Current project version: **1.5.0** (see [`VERSION`](VERSION); also `VERSION` in `config/project.ini`).
+Current project version: **1.6.0** (see [`VERSION`](VERSION); also `VERSION` in `config/project.ini`).
 
 License: **MIT** — see [LICENSE](LICENSE).
 
@@ -24,6 +24,7 @@ License: **MIT** — see [LICENSE](LICENSE).
 ### Maintenance (`maintain-dev-workstation.cmd`)
 
 - [Repository and local tool audit](#repository-and-local-tool-audit) via `--audit`, with optional ECC documentation checks
+- [Private developer profile](#private-developer-profile) to plan a new installation and track changes on an existing computer
 - Sequential `winget` package processing (avoids MSI lock contention)
 - Default install scope is **machine-wide** (`--scope machine`, all users); see `WINGET_SCOPE` in `config/project.ini`
 - Three modes in `packages.list`: `upgrade` / `install` / `ensure` (does not duplicate external Python/PHP installs)
@@ -96,12 +97,13 @@ maintain-dev-workstation.cmd [options]
 |------|-------------|
 | `--dry-run` | Show plan without applying changes |
 | `--audit` | Only check local repositories and tools |
+| `--profile ACTION` | Save, show, check or update the private developer inventory |
 | `--fetch` | Refresh the tracked remote branch before comparing commits |
 | `--check-remotes` | Check every configured remote and compare local branches and tracking refs with the server |
 | `--check-tools` | Check versions, run known CLI probes and validate skill metadata |
-| `--root DIR` | Audit one checkout or a directory of projects |
+| `--root DIR` | Select one checkout or a projects directory for the audit or profile scan |
 | `--docs` | Include the full deterministic ECC documentation audit |
-| `--json` | Print the audit report as JSON |
+| `--json` | Print the audit or profile result as JSON |
 | `--strict` | Return 1 for audit warnings as well as errors |
 | `--skip-winget` | Skip winget updates |
 | `--skip-pip` | Skip pip upgrade / check |
@@ -196,6 +198,41 @@ Tool `status` in JSON records availability, while `check.status` records probe r
 ./audit-workspace.ps1 -Root . -ToolsFile ./config/audit-tools.list -Fetch -CheckRemotes -CheckTools -Docs -Strict -Json
 ```
 
+### Private developer profile
+
+Run this mode as a regular user. The default workspace is the parent of the toolkit, just like `--audit`. Choose the same `--root` for later comparisons.
+
+```cmd
+maintain-dev-workstation.cmd --profile save --dry-run
+maintain-dev-workstation.cmd --profile save
+maintain-dev-workstation.cmd --profile show
+maintain-dev-workstation.cmd --profile check
+maintain-dev-workstation.cmd --profile update
+```
+
+| Action | Result |
+|---|---|
+| `save` | Create `developer-profile.json` once. An existing profile is protected |
+| `show` | List the saved inventory offline. Add `--json` for the data in `profile.entries` |
+| `check` | Compare with the current machine. `missing` items need restoring, `changed` shows both versions and `added` identifies additions. JSON includes `differences` with `expected` and `current` values |
+| `update` | Accept the current inventory after review. Keep the last different version as `developer-profile.previous.json`. A failed scan leaves the original intact |
+
+On Windows the files live under `%USERPROFILE%\AppData\Local\dev-workstation-maintenance`. The [PowerShell entry point](developer-profile.ps1) also accepts `-ProfileDirectory` with an absolute local path outside Git. On other platforms it defaults to `~/.local/share/dev-workstation-maintenance`. Protect these files as personal data. The [security policy](SECURITY.md#private-developer-profile) covers what stays local.
+
+On another computer, copy the private folder separately, run `--profile check --root "D:\Projects"` against an existing directory and restore the missing items from trusted sources. Recheck before updating the profile. Package IDs are installation hints. A `github:owner/project` hint identifies a simple GitHub origin. Resolve `manual` sources yourself and back up local-only Git history separately.
+
+The [scanner](lib/profile-inventory.ps1) records branches and commits, configured tools, local launchers, selected desktop apps, installed skills by host, editor extensions, explicit Python packages, global npm packages, configured MCP names and enabled Codex plugins. It uses versions or fingerprints where available. It scans known directories and formats, so an unrecognized installation may be absent.
+
+`save`, `check` and `update` use the fixed tool probes from `--check-tools`. Use a trusted PATH. Add `--dry-run` to `save` or `update` to count entries without probes or writes. The profile mode never installs packages, fetches Git data, removes files from projects or starts maintenance. Exit code 1 from `check` means the inventory differs. Code 2 signals an invalid request or an incomplete operation.
+
+For extra sources, keep an optional `developer-profile.sources.json` beside the profile. Set `developerProfileSources` to `1`. Each additional field is an optional JSON object. If a configured directory is missing, `check` lists the items to restore. Create the directory or adjust the settings before saving or updating.
+
+| Field | Key and value example |
+|---|---|
+| `roots` | `extras` → `Projects/extra`, a directory relative to the user home using forward slashes |
+| `refs` | `extras` → `refs/snapshots/`, a local ref prefix to record in that extra workspace |
+| `commands` | `demo-cli` → `repo:demo`, a PATH command with a provider hint. Supported prefixes are `winget`, `npm`, `pip`, `repo`, `local` and `manual` |
+
 ### Disk cleanup
 
 ```cmd
@@ -277,7 +314,7 @@ Project-wide settings:
 LANGUAGE=en
 
 # SemVer (also in root VERSION file)
-VERSION=1.5.0
+VERSION=1.6.0
 
 # winget: machine | user | auto
 # machine = all users on this computer (default; usually needs Administrator)
@@ -444,15 +481,15 @@ Task `DevWorkstationMaintenance` runs on the 1st of each month at 09:00.
 | Code | Meaning |
 |------|---------|
 | `0` | Success. Audit warnings are allowed unless `--strict` is set |
-| `1` | Missing prerequisite, localization failure, cancelled elevation, failed maintenance or audit, or warnings with `--strict` |
-| `2` | Invalid argument, root directory or configuration |
+| `1` | Profile differences, missing prerequisite, localization failure, cancelled elevation, failed maintenance or audit, or warnings with `--strict` |
+| `2` | Invalid argument, root directory, configuration or incomplete profile operation |
 
 ## Project layout
 
 ```
 dev-workstation-maintenance/
 ├── LICENSE                        # MIT
-├── VERSION                        # Project SemVer (currently 1.5.0)
+├── VERSION                        # Project SemVer (currently 1.6.0)
 ├── CHANGELOG.md                   # Keep a Changelog
 ├── SECURITY.md / SECURITY.ru.md   # Security policy (GitHub Security tab)
 ├── CONTRIBUTING.md / .ru.md       # Contribution guide
@@ -466,6 +503,7 @@ dev-workstation-maintenance/
 │   └── workflows/validate.yml     # CI on Windows (PS 5.1 & 7), Linux, and macOS
 ├── maintain-dev-workstation.cmd   # Main maintenance script
 ├── audit-workspace.ps1            # Workspace audit entry point
+├── developer-profile.ps1          # Private profile CLI
 ├── clean_disk.cmd                 # Disk cleanup launcher
 ├── clean_disk.ps1                 # Cleanup orchestrator (PowerShell)
 ├── install-openclaw.cmd           # Official OpenClaw installer
@@ -485,6 +523,8 @@ dev-workstation-maintenance/
 │   ├── audit-probes.ps1           # Version and health checks
 │   ├── audit-remotes.ps1          # Read-only remote and branch comparison
 │   ├── workspace-audit.ps1        # Git and ECC checks, report aggregation
+│   ├── developer-profile.ps1      # Profile storage and comparison
+│   ├── profile-inventory.ps1      # Local metadata sources
 │   ├── i18n.ps1                   # Localization core (PowerShell)
 │   ├── i18n-data.ps1              # ru / en strings
 │   ├── i18n-export.ps1            # Export I18N_* for CMD (+ apply script)
@@ -498,6 +538,7 @@ dev-workstation-maintenance/
 │   └── cleanup-i18n.ps1           # Compatibility wrapper → i18n.ps1
 ├── tests/
 │   ├── audit.ps1                  # Disposable checkout and audit tests
+│   ├── profile.ps1                # Profile migration and storage tests
 │   ├── audit-fetch.ps1            # Offline git fetch integration tests
 │   ├── audit-remotes.ps1          # Offline remote and branch checks
 │   ├── audit-probes.ps1           # Tool and version checks

@@ -6,6 +6,7 @@
 
 | Version | Supported |
 |---------|-----------|
+| 1.6.x   | Yes       |
 | 1.5.x   | Yes       |
 | 1.4.x   | Yes       |
 | 1.3.x   | Yes       |
@@ -50,6 +51,15 @@ Run `--audit` without elevation on local checkouts you trust. Git reads reposito
 The report omits remote URLs, changed file names and raw process output. It includes local paths, repository names, remote and branch names and, when requested, installed versions and fingerprints. Treat saved reports as private and review them before sharing.
 
 Before committing, stage only the intended files and run [validation](tests/validate.ps1). The [index check](tests/public-index.ps1) detects force-added ignored files, typical private key headers, embedded URL credentials, literal Windows profile paths, private IPv4 addresses and the workspace report signature. The content checks cover text files. They cannot detect every secret or inspect commit metadata. Review the diff and Git author email separately.
+
+### Private developer profile
+
+`--profile` is opt-in. The profile, source settings, previous snapshot and any exported lists belong in a private local folder outside source control. The default folder inherits the user's filesystem permissions. Its JSON files are plain text. Keep backups private and avoid shared or synced folders.
+
+- A scan reads trusted local configuration and tool manifests. It retains names, versions, fingerprints, relative source hints, simple GitHub project identifiers, branches and commit IDs. It omits arbitrary remote URLs, configuration bodies, MCP arguments, credentials and environment values.
+- Review the names and hints before sharing any output. Even a repository name can be confidential. Profile checks use the same fixed probes as `--check-tools`. Only use trusted workspaces, skill links and tool installations.
+- Back up repositories without remotes, uncommitted changes, local wrappers and settings separately. On a replacement machine, configure sign-in and secrets through their original providers.
+- `.gitignore` covers typical profile filenames. Validation also looks for renamed JSON profiles and source settings in the index. Neither safeguard replaces reviewing the staged diff.
 
 ### Secrets
 

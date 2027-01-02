@@ -341,7 +341,7 @@ if ($env:OS -eq 'Windows_NT' -and $env:ComSpec) {
     $mainHelpText = $mainHelp -join "`n"
     Assert-ProjectCondition ($mainHelpText.Contains('--language en|ru|auto')) 'Main help has an invalid language option'
     Assert-ProjectCondition ($mainHelpText.Contains('--with-deepseek-harness')) 'Main help is missing DeepSeek Harness'
-    foreach ($auditFlag in '--audit','--root','--docs','--strict','--json','--fetch','--check-remotes','--check-tools') {
+    foreach ($auditFlag in '--audit','--root','--docs','--strict','--json','--fetch','--check-remotes','--check-tools','--profile') {
         Assert-ProjectCondition ($mainHelpText.Contains($auditFlag)) "Main help is missing $auditFlag"
     }
     Assert-ProjectCondition (-not $mainHelpText.Contains('^^|')) 'Main help contains leaked caret escaping'
@@ -420,6 +420,7 @@ if ($env:OS -eq 'Windows_NT' -and $env:ComSpec) {
 
 Write-Host '[validate] Workspace audit with local fixtures'
 & (Get-RepoPath 'tests/audit.ps1')
+& (Get-RepoPath 'tests/profile.ps1')
 
 if ($failures.Count -gt 0) {
     Write-Host ''

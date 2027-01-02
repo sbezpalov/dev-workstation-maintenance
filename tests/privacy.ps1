@@ -3,6 +3,8 @@ $privacyFixture = New-FixtureDirectory (Join-Path $sandbox 'public index')
 Invoke-FixtureGit $privacyFixture @('init','-q','-b','main')
 [IO.File]::Copy((Join-Path $project '.gitignore'), (Join-Path $privacyFixture '.gitignore'))
 foreach ($item in @('workspace-audit.json','workspace-audit-snapshot.csv','audit-results/report.md',
+                     'developer-profile.json','developer-profile.previous.json','developer-profile.sources.json',
+                     'developer-profile.restore.md','config/developer-profile.json.tmp',
                      '.env.local','.ssh/config','config/secrets.env','id_ed25519','local.key')) {
     & git -C $privacyFixture check-ignore --quiet --no-index -- $item
     Assert-Audit ($LASTEXITCODE -eq 0) "local file should be ignored: $item"
@@ -17,6 +19,10 @@ Assert-Audit (Test-PublicIndex $privacyFixture) 'safe index'
 foreach ($sensitive in @(
     ('-----BEGIN ' + 'OPENSSH PRIVATE' + ' KEY-----'),
     (@{ schemaVersion=1; startedAtUtc='test'; fetchRequested=$false; repositories=@() } | ConvertTo-Json),
+    (@{ developerProfileVersion=1; entries=@() } | ConvertTo-Json),
+    (@{ developerProfileSources=1; roots=@{} } | ConvertTo-Json -Compress),
+    ([ordered]@{ roots=@{}; developerProfileSources=1 } | ConvertTo-Json -Compress),
+    ('<!-- private-' + 'developer-profile -->'),
     ('https://fixture:placeholder' + '@example.invalid/sample.git'),
     ('https://placeholder' + '@example.invalid/sample.git'),
     ('C:\Users\' + 'sample\project'),

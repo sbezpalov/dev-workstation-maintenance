@@ -6,6 +6,7 @@ body:
     attributes:
       value: |
         Thanks for the report. **Redact API keys and other secrets** from logs and screenshots.
+        Keep personal developer profiles, source lists and identifiable audit output private.
         Security issues → [Security Advisories](https://github.com/sbezpalov/dev-workstation-maintenance/security/advisories/new).
   - type: textarea
     id: summary
@@ -18,8 +19,8 @@ body:
     id: version
     attributes:
       label: Project version
-      description: Contents of the VERSION file (e.g. 1.5.0)
-      placeholder: "1.5.0"
+      description: Contents of the VERSION file (e.g. 1.6.0)
+      placeholder: "1.6.0"
     validations:
       required: true
   - type: input
